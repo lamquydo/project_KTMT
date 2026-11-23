@@ -1,0 +1,26 @@
+[*]
+[*] GTKWave Save File - Bieu do 4: Benchmark Set 10 (Kich ban 7)
+[*]
+[timestart] 1040000
+[size] 1280 720
+[pos] -1 -1
+*-9.000000 1045000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[sst_width] 240
+[signals_width] 220
+[sst_expanded] 1
+@28
+tb_cache_top.u_dut.clk
+tb_cache_top.u_dut.cpu_req
+@22
+tb_cache_top.u_dut.cpu_addr[31:0]
+@28
+tb_cache_top.u_dut.cpu_ready
+@24
+tb_cache_top.u_dut.state_out[2:0]
+tb_cache_top.u_dut.current_index[6:0]
+@28
+tb_cache_top.u_dut.hit_out
+tb_cache_top.u_dut.miss_out
+tb_cache_top.u_dut.lru_bit
+[pattern_trace] 1
+[pattern_trace] 0

@@ -1,0 +1,29 @@
+[*]
+[*] GTKWave Save File - Bieu do 1: Cold Miss & Read Hit (Kich ban 1 + 2)
+[*]
+[timestart] 40000
+[size] 1280 720
+[pos] -1 -1
+*-8.000000 45000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[sst_width] 240
+[signals_width] 220
+[sst_expanded] 1
+@28
+tb_cache_top.u_dut.clk
+tb_cache_top.u_dut.rst_n
+tb_cache_top.u_dut.cpu_req
+@22
+tb_cache_top.u_dut.cpu_addr[31:0]
+tb_cache_top.u_dut.cpu_rdata[31:0]
+@28
+tb_cache_top.u_dut.cpu_ready
+@24
+tb_cache_top.u_dut.state_out[2:0]
+@28
+tb_cache_top.u_dut.hit_out
+tb_cache_top.u_dut.miss_out
+tb_cache_top.u_dut.valid0
+tb_cache_top.u_dut.mem_req
+tb_cache_top.u_dut.mem_ready
+[pattern_trace] 1
+[pattern_trace] 0

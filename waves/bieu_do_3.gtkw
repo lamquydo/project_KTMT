@@ -1,0 +1,32 @@
+[*]
+[*] GTKWave Save File - Bieu do 3: Dirty Write-Back vs Clean Eviction (Kich ban 5 + 6)
+[*]
+[timestart] 520000
+[size] 1280 720
+[pos] -1 -1
+*-9.000000 525000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[sst_width] 240
+[signals_width] 220
+[sst_expanded] 1
+@28
+tb_cache_top.u_dut.clk
+tb_cache_top.u_dut.cpu_req
+@22
+tb_cache_top.u_dut.cpu_addr[31:0]
+tb_cache_top.u_dut.cpu_rdata[31:0]
+@28
+tb_cache_top.u_dut.cpu_ready
+@24
+tb_cache_top.u_dut.state_out[2:0]
+@28
+tb_cache_top.u_dut.dirty0
+tb_cache_top.u_dut.dirty1
+tb_cache_top.u_dut.lru_bit
+tb_cache_top.u_dut.mem_req
+tb_cache_top.u_dut.mem_we
+@22
+tb_cache_top.u_dut.mem_addr[31:0]
+@28
+tb_cache_top.u_dut.mem_ready
+[pattern_trace] 1
+[pattern_trace] 0

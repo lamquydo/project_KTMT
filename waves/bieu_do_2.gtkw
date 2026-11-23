@@ -1,0 +1,30 @@
+[*]
+[*] GTKWave Save File - Bieu do 2: Write-Back & Write-Allocate (Kich ban 3 + 4)
+[*]
+[timestart] 280000
+[size] 1280 720
+[pos] -1 -1
+*-8.000000 285000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[sst_width] 240
+[signals_width] 220
+[sst_expanded] 1
+@28
+tb_cache_top.u_dut.clk
+tb_cache_top.u_dut.cpu_req
+tb_cache_top.u_dut.cpu_we
+@22
+tb_cache_top.u_dut.cpu_addr[31:0]
+tb_cache_top.u_dut.cpu_wdata[31:0]
+tb_cache_top.u_dut.cpu_rdata[31:0]
+@28
+tb_cache_top.u_dut.cpu_ready
+@24
+tb_cache_top.u_dut.state_out[2:0]
+@28
+tb_cache_top.u_dut.valid0
+tb_cache_top.u_dut.dirty0
+tb_cache_top.u_dut.valid1
+tb_cache_top.u_dut.dirty1
+tb_cache_top.u_dut.mem_req
+[pattern_trace] 1
+[pattern_trace] 0
