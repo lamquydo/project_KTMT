@@ -1,0 +1,138 @@
+\section{II. Cache Controller}
+
+\subsection{2.1 Tại sao cần Cache Controller}
+\begin{frame}{2.1 Tại sao cần Cache Controller?}
+\begin{columns}[T,onlytextwidth]
+  \column{0.52\textwidth}
+  \small
+
+  \vspace{0.4em}
+  \begin{block}{Vai trò của Cache Controller}
+    \begin{enumerate}
+      \item Kiểm tra dữ liệu trong cache (\textit{hit/miss})
+      \item Khi \textit{miss}, lấy dữ liệu từ RAM, đưa vào cache rồi chuyển cho CPU.
+      \item Quản lý việc chọn và cập nhật dữ liệu để lần truy cập sau hiệu quả hơn.
+    \end{enumerate}
+  \end{block}
+
+  \column{0.46\textwidth}
+  \centering
+  \includegraphics[width=\linewidth,height=0.58\textheight,keepaspectratio]{figures/anhcuaphuc/slide_2_1.png}
+
+  \vspace{0.3em}
+  {\scriptsize CPU truy cập qua các mức cache trước khi đến bộ nhớ chính}
+\end{columns}
+\end{frame}
+
+\subsection{2.2 Đặc tả kiến trúc \& Chính sách quản lý}
+\begin{frame} {2.2 Đặc tả kiến trúc \& Chính sách quản lý}
+
+\begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{Tham Số Kiến Trúc (4KB 2-Way)}
+                \begin{itemize}
+                    \item \textbf{Dung lượng}: $4\,\text{KB} = 4096\,\text{Bytes}$
+                    \item \textbf{Line/Block}: $16\,\text{Bytes} = 128\,\text{bits}$ ($4\,\text{Words}\times 32\,\text{bits}$)
+                    \item \textbf{Số Sets}: $(4096 / 16) / 2 = \mathbf{128\,\text{Sets}}$
+                    \item \textbf{Phân rã địa chỉ 32-bit CPU}:
+                \end{itemize}
+                \centering
+                \vspace{0.2cm}
+                \begin{tabular}{|c|c|c|c|}
+                    \hline
+                    \textbf{Tag} & \textbf{Index} & \textbf{Word} & \textbf{Byte} \\
+                    $[31:11]$ & $[10:4]$ & $[3:2]$ & $[1:0]$ \\
+                    \textbf{21 bits} & \textbf{7 bits} & \textbf{2 bits} & \textbf{2 bits} \\
+                    \hline
+                \end{tabular}
+            \end{block}
+        \end{column}
+
+        \begin{column}{0.52\textwidth}
+            \begin{block}{Hai Chính Sách Quản Lý Bộ Nhớ}
+                \begin{enumerate}
+                    \item \textbf{Write-Back}
+                    \item \textbf{Write-Allocate}
+                \end{enumerate}
+            \end{block}
+        \end{column}
+    \end{columns}
+
+\end{frame}
+
+\subsection{2.3 Thiết kế Trạng thái máy hữu hạn (FSM)}
+\begin{frame}{2.3 Thiết kế Trạng thái máy hữu hạn (FSM)}
+
+            Mã Hóa 5 Trạng Thái (3-bit \texttt{state})
+                \begin{enumerate}
+                    \item \textbf{\texttt{STATE\_IDLE (3'b000)}}:\\
+                    Nghỉ, chờ tín hiệu \texttt{cpu\_req = 1}. Chốt thông tin CPU.
+                    \item \textbf{\texttt{STATE\_COMPARE\_TAG (3'b001)}}:\\
+                    So sánh Tag tìm Hit/Miss trong 1 chu kỳ.
+                    \item \textbf{\texttt{STATE\_WRITE\_BACK (3'b010)}}:\\
+                    Đẩy dòng nạn nhân bị bẩn ($128\,\text{bits}$) về DRAM.
+                    \item \textbf{\texttt{STATE\_FETCH\_MEM (3'b011)}}:\\
+                    Phát lệnh đọc dòng mới ($128\,\text{bits}$) từ DRAM.
+                    \item \textbf{\texttt{STATE\_REFILL\_UPDATE (3'b100)}}:\\
+                    Ghi dòng vào SRAM, cập nhật Tag/Dirty/LRU, trả kết quả cho CPU.
+                \end{enumerate}
+
+\end{frame}
+
+\subsection{2.4 Sơ đồ chuyển đổi 5 trạng thái}
+\begin{frame}{2.4 Sơ đồ chuyển đổi 5 trạng thái}
+\centering
+\includegraphics[width=0.9\textwidth,height=0.9\textheight,keepaspectratio]{figures/anhcuaphuc/Slide_2_4.png}
+\end{frame}
+
+\subsection{2.5 Xử lý Cache Hit}
+\begin{frame}{2.5 Xử lý Cache Hit}
+\scriptsize
+\renewcommand{\arraystretch}{1.3}
+\centering
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.15\textwidth}|>{\raggedright\arraybackslash}p{0.375\textwidth}|>{\raggedright\arraybackslash}p{0.375\textwidth}|}
+\hline
+\textbf{Tiêu chí} & \textbf{ READ HIT} & \textbf{ WRITE HIT} \\
+\hline
+Điều kiện & \texttt{hit == 1}, \texttt{cpu\_we == 0} (lệnh đọc) & \texttt{hit == 1}, \texttt{cpu\_we == 1} (lệnh ghi) \\
+\hline
+Chuyển trạng thái & 1 chu kỳ: \texttt{COMPARE\_TAG} $\rightarrow$ \texttt{IDLE} & 1 chu kỳ: \texttt{COMPARE\_TAG} $\rightarrow$ \texttt{IDLE} \\
+\hline
+Thao tác SRAM & Đọc 32-bit từ \texttt{data\_array}, qua MUX ra \texttt{cpu\_rdata}. & Ghi đè đúng 1 từ 32-bit vào \texttt{data\_array} (\texttt{word\_we = 1}). \\
+\hline
+Cờ Dirty & Giữ nguyên trạng thái cũ. & Đặt Dirty = 1, đánh dấu dòng đã bị sửa đổi. \\
+\hline
+Với DRAM & DRAM nghỉ (\texttt{mem\_req = 0}). & Chưa ghi về DRAM; Write-Back giúp tiết kiệm băng thông bus. \\
+\hline
+Thuật toán LRU & Đường vừa đọc trở thành MRU. & Đường vừa ghi trở thành MRU. \\
+\hline
+\end{tabular}
+\end{frame}
+
+\subsection{2.6 Xử lý Cache Miss}
+\begin{frame}{2.6 Xử lý Cache Miss}
+\scriptsize
+\renewcommand{\arraystretch}{1.3}
+\centering
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.15\textwidth}|>{\raggedright\arraybackslash}p{0.375\textwidth}|>{\raggedright\arraybackslash}p{0.375\textwidth}|}
+\hline
+\textbf{Tiêu chí} & \textbf{READ MISS } & \textbf{WRITE MISS }  \\
+\hline
+Hành vi nạp & Tải toàn bộ khối 128-bit (4 Words) từ DRAM lên. & Tải toàn bộ khối 128-bit (4 Words) từ DRAM lên. \\
+\hline
+Xử lý dữ liệu & Ghi nguyên vẹn khối nạp từ DRAM vào SRAM. & Dùng mạch \texttt{merged\_line}: ghép từ 32-bit của CPU vào dòng 128-bit từ DRAM trước khi ghi vào SRAM. \\
+\hline
+Gán cờ Dirty & \texttt{Dirty = 0} (dữ liệu giống hệt DRAM). & \texttt{Dirty = 1} (dữ liệu đã bị CPU sửa đổi). \\
+\hline
+Phản hồi CPU & Trích xuất Word 32-bit ra \texttt{cpu\_rdata}, bật \texttt{cpu\_ready = 1}. & Báo \texttt{cpu\_ready = 1} (lệnh ghi hoàn tất). \\
+\hline
+\end{tabular}
+\end{frame}
+
+\subsection{2.7 Word Merging}
+\begin{frame}{2.7 Word Merging trong chính sách WRITE-ALLOCATE}
+
+\centering
+\includegraphics[width=0.9\textwidth,height=0.9\textheight,keepaspectratio]{figures/anhcuaphuc/Slide_2_7.png}
+
+\end{frame}

@@ -1,0 +1,163 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+\chapter{Tổng quan đề tài và Cơ sở lý thuyết}
+\label{chap:tongquan}
+
+Chương~\ref{chap:tongquan} trình bày tổng quan bối cảnh nghiên cứu, mục tiêu, đặc tả kiến trúc cùng các cơ sở lý thuyết về bộ nhớ đệm Cache làm nền tảng thiết kế cho toàn bộ hệ thống.
+
+\section{Đặt vấn đề và bối cảnh nghiên cứu}
+Tốc độ xử lý của bộ vi xử lý CPU tăng nhanh hơn nhiều so với tốc độ giảm độ trễ của bộ nhớ chính DRAM, vốn được tối ưu cho mật độ lưu trữ cao và chi phí thấp trên mỗi bit. Khoảng cách tốc độ ngày càng nới rộng này tạo ra hiện tượng nghẽn cổ chai được gọi là bức tường bộ nhớ \cite{wulf_mckee_1995, patterson_hennessy_cod, hennessy_patterson_caqa}. Nếu CPU phải truy cập trực tiếp xuống DRAM cho mỗi lệnh đọc hoặc ghi dữ liệu, hàng chục chu kỳ xung nhịp sẽ bị lãng phí chỉ để chờ đợi bus bộ nhớ, làm sụt giảm thông lượng thực thi. Hệ thống nhớ hiện đại giải quyết bài toán này bằng cấu trúc phân cấp: từ tập thanh ghi nội bộ nhanh nhất, qua các tầng bộ nhớ đệm Cache sử dụng RAM tĩnh SRAM, xuống bộ nhớ chính DRAM và cuối cùng là bộ nhớ lưu trữ thứ cấp \cite{smith_1982_cache}.
+
+Trong cấu trúc đó, tầng L1 Cache kết nối trực tiếp với nhân xử lý. Để đáp ứng truy cập ngay trong chu kỳ xung nhịp đầu tiên đồng thời giữ tỷ lệ trượt ở mức thấp, bộ điều khiển Cache cần phối hợp chặt chẽ giữa đường dữ liệu, máy trạng thái hữu hạn FSM, chính sách cập nhật dữ liệu và thuật toán thay thế khối nhớ khi xảy ra xung đột.
+
+\section{Mục tiêu, phạm vi và đặc tả kiến trúc hệ thống}
+Đề tài tập trung thiết kế ở mức RTL bằng ngôn ngữ Verilog HDL \cite{ieee_verilog_2005} và kiểm chứng chức năng cho bộ điều khiển Cache $4\,\text{KB}$ tổ chức theo kiến trúc 2-Way Set-Associative. Cụ thể, hệ thống được xây dựng với các yêu cầu kỹ thuật sau:
+\begin{itemize}
+    \item Thiết kế đầy đủ các khối \texttt{tag\_array} lưu siêu dữ liệu, \texttt{data\_array} lưu dữ liệu, \texttt{lru\_logic} quản lý thay thế, \texttt{cache\_controller} điều khiển FSM và \texttt{cache\_top} tích hợp đỉnh theo mã nguồn Verilog tổng hợp được, tham số hóa qua tệp \texttt{cache\_defines.vh}.
+    \item Phục vụ trường hợp trúng đệm cả đọc và ghi trong $1$ chu kỳ xung nhịp nhờ kỹ thuật đọc tổ hợp và so sánh Tag song song.
+    \item Áp dụng chính sách ghi Write-Back kết hợp Write-Allocate và thuật toán thay thế True LRU nhằm giảm lưu lượng ghi xuống bộ nhớ chính và hạn chế xung đột.
+    \item Xây dựng mô hình hành vi bộ nhớ chính DRAM \texttt{main\_memory\_model.v} có độ trễ cấu hình được cùng testbench tự kiểm tra cho các kịch bản Hit/Miss, ghi trả và điều kiện biên.
+\end{itemize}
+
+Các thông số kiến trúc chính của hệ thống được tổng hợp trong Bảng~\ref{tab:system_specs}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.3cm} l X}
+\toprule
+\textbf{Thông số} & \textbf{Giá trị thiết kế} & \textbf{Giải thích kỹ thuật} \\
+\midrule
+Tổng dung lượng Cache & $4\,\text{KB}$ ($4{,}096\,\text{Bytes}$) & Lưu trữ tổng cộng $256$ dòng Cache. \\
+Độ kết hợp & $2\text{-Way Set-Associative}$ & Mỗi tập hợp gồm $2$ đường là Way 0 và Way 1. \\
+Số tập hợp & $128\text{ Sets}$ ($2^7$) & Tính từ $4{,}096 / (16 \times 2) = 128$. \\
+Kích thước dòng & $16\,\text{Bytes}$ ($128\,\text{bits}$) & Mỗi dòng chứa liên tiếp $4$ Word $32\text{-bit}$. \\
+Giao diện bus CPU & Địa chỉ $32\text{-bit}$, dữ liệu $32\text{-bit}$ & Truy cập căn chỉnh theo Word. \\
+Giao diện bus DRAM & Địa chỉ $32\text{-bit}$, dữ liệu $128\text{-bit}$ & Truyền tải nguyên vẹn $1$ dòng Cache trong mỗi giao dịch. \\
+Chính sách ghi & Write-Back + Write-Allocate & Dùng cờ \texttt{Dirty} theo dõi dòng sửa đổi; trộn từ khi Write Miss. \\
+Thuật toán thay thế & True LRU ($1\text{-bit/Set}$) & Theo dõi chính xác đường ít dùng gần đây nhất trong $2$ Way. \\
+Mô hình bộ nhớ chính & DRAM hành vi $256\,\text{KB}$ & Độ trễ $\texttt{LATENCY\_CYCLES} = 6$, tương ứng $8$ chu kỳ mỗi pha giao dịch. \\
+Môi trường mô phỏng & Icarus Verilog \& GTKWave & Tần số xung nhịp kiểm thử $100\,\text{MHz}$ ($T = 10\,\text{ns}$). \\
+\bottomrule
+\end{tabularx}
+\caption{Bảng đặc tả thông số kiến trúc hệ thống Cache 4\,KB 2-Way Set-Associative}
+\label{tab:system_specs}
+\end{table}
+
+\section{Cơ sở lý thuyết bộ nhớ đệm Cache}
+
+\subsection{Nguyên lý cục bộ}
+Hiệu quả của Cache dựa trên đặc tính thực nghiệm rằng chương trình máy tính không truy cập bộ nhớ ngẫu nhiên hoàn toàn mà luôn tập trung vào một vùng địa chỉ nhỏ tại mỗi thời điểm \cite{patterson_hennessy_cod}. Tính chất này thể hiện ở tính cục bộ theo thời gian: khi một ô nhớ vừa được truy cập, nhiều khả năng ô nhớ đó sẽ sớm được dùng lại trong tương lai gần, chẳng hạn biến đếm vòng lặp hoặc lệnh trong thân vòng lặp; thiết kế giữ lại các dòng vừa truy cập thông qua thuật toán thay thế True LRU. Bên cạnh đó, tính cục bộ theo không gian cho thấy các địa chỉ liền kề với ô nhớ vừa truy cập cũng có xác suất cao được đọc tiếp theo, như khi duyệt mảng hoặc thực thi lệnh tuần tự. Vì vậy, mỗi khi xảy ra Cache Miss, hệ thống nạp trọn vẹn một khối $16\,\text{Bytes}$ gồm $4$ Word liên tiếp từ DRAM lên Cache thay vì chỉ nạp riêng một từ $32\text{-bit}$.
+
+\subsection{Các phương pháp ánh xạ và lý do chọn 2-Way Set-Associative}
+Cách ánh xạ một khối dữ liệu từ bộ nhớ chính vào các khe lưu trữ của Cache quyết định độ phức tạp mạch so sánh địa chỉ và tỷ lệ xung đột. Bảng~\ref{tab:mapping_comparison} đối chiếu ba kiến trúc ánh xạ tiêu biểu \cite{stallings_coa}.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l X X X}
+\toprule
+\textbf{Tiêu chí} & \textbf{Direct-Mapped (1-Way)} & \textbf{2-Way Set-Associative} & \textbf{Fully Associative (256-Way)} \\
+\midrule
+Vị trí đặt khối nhớ & Duy nhất $1$ vị trí cố định theo \textit{Index}. & Chọn $1$ trong $2$ \textit{Way} thuộc \textit{Set} tương ứng. & Đặt tại bất kỳ dòng nào trong toàn bộ $256$ dòng. \\
+Số bộ so sánh Tag & $1$ bộ so sánh. & $2$ bộ so sánh song song. & $256$ bộ so sánh song song. \\
+Xung đột Conflict Miss & Cao; dễ xảy ra hiện tượng thrashing hay ping-pong. & Giảm xung đột nhờ có $2$ đường dự phòng trên mỗi Set. & Thấp nhất, chỉ trượt khi toàn bộ Cache đầy. \\
+Chi phí thay thế & Không cần mạch thay thế. & Thấp: chỉ cần đúng $1$ bit True LRU cho mỗi Set. & Phức tạp: cần ma trận hoặc bộ đếm tuổi $256$ phần tử. \\
+Phù hợp phần cứng & Tốc độ tốt nhưng hiệu suất kém khi trùng Index. & Cân bằng hiệu quả giữa độ phức tạp phần cứng, độ trễ và tỷ lệ Hit. & Không khả thi cho Cache 4\,KB do tài nguyên so sánh lớn. \\
+\bottomrule
+\end{tabularx}
+\caption{So sánh ba phương pháp ánh xạ bộ nhớ Cache cho dung lượng 4\,KB (256 dòng)}
+\label{tab:mapping_comparison}
+\end{table}
+
+Từ phân tích trên, nhóm chọn cấu hình 2-Way Set-Associative làm kiến trúc mục tiêu vì nó giải quyết được xung đột lặp giữa hai luồng địa chỉ cùng Index như chuỗi benchmark kinh điển $A \to B \to A \to C \to B$ trong \cite{patterson_hennessy_cod}. Phần cứng mở rộng so với Direct-Mapped chỉ tăng thêm $1$ bộ so sánh Tag thành tổng $2$ bộ song song, một bộ chọn dữ liệu MUX 2-sang-1, $256$ bit Tag bổ sung do độ rộng Tag tăng từ $20$ lên $21$ bit, và $128$ bit lưu trạng thái LRU.
+
+\subsection{Chính sách ghi dữ liệu}
+Khi CPU thực hiện thao tác ghi vào bộ nhớ, bộ điều khiển cần xử lý hai trường hợp trúng và trượt. Với trường hợp Write Hit, phương pháp Write-Through cập nhật đồng thời cả Cache và DRAM ở mọi lần ghi, dễ gây nghẽn băng thông bus do CPU phải chờ độ trễ DRAM liên tục. Ngược lại, đề tài áp dụng chính sách Write-Back: thao tác Write Hit chỉ ghi đè Word $32\text{-bit}$ mục tiêu vào mảng SRAM trong $1$ chu kỳ và bật cờ \texttt{Dirty = 1}. Dữ liệu chỉ được ghi trả về DRAM khi dòng bẩn này bị thuật toán LRU chọn làm nạn nhân trục xuất, giúp tiết kiệm băng thông bộ nhớ chính.
+
+Với trường hợp Write Miss, chính sách No-Write-Allocate đẩy dữ liệu ghi thẳng xuống DRAM mà không nạp dòng vào Cache. Trong đề tài này, chính sách Write-Allocate được kết hợp với Write-Back: khi xảy ra Write Miss, bộ điều khiển nạp toàn bộ khối $128\text{-bit}$ từ DRAM lên, dùng mạch trộn từ ghép Word $32\text{-bit}$ mới của CPU vào đúng vị trí \texttt{word\_idx}, lưu dòng đã trộn vào Cache và đặt \texttt{Dirty = 1}. Nhờ đó, những lần đọc hoặc ghi tiếp theo trên cùng khối $16\,\text{Bytes}$ đều đạt Cache Hit trong $1$ chu kỳ.
+
+\subsection{Thuật toán thay thế khối nhớ}
+Khi cả hai Way trong một Set đều hợp lệ và xảy ra Cache Miss, bộ điều khiển phải chọn một dòng nạn nhân để trục xuất. Nghiên cứu khảo sát bốn thuật toán thay thế tiêu biểu \cite{belady_1966, hennessy_patterson_caqa}:
+\begin{itemize}
+    \item \textit{True LRU:} Trục xuất dòng ít được truy cập gần đây nhất. Với kiến trúc 2-Way, chỉ cần $1\,\text{bit/Set}$, tức $128\,\text{bit}$ cho toàn Cache, để biểu diễn thứ tự sử dụng chính xác và tận dụng tốt tính cục bộ thời gian.
+    \item \textit{FIFO:} Trục xuất dòng được nạp vào sớm nhất bất kể dòng đó có tiếp tục được truy cập lại sau khi nạp hay không. Chi phí phần cứng tương đương True LRU ở mức $1\,\text{bit/Set}$, nhưng không ghi nhận lịch sử truy cập lại.
+    \item \textit{Random LFSR:} Chọn nạn nhân ngẫu nhiên bằng thanh ghi dịch phản hồi tuyến tính $16\text{-bit}$ dùng chung cho cả Cache. Thuật toán có chi phí lưu trữ nhỏ nhất là $16\,\text{bit}$ và có khả năng thoát khỏi hiện tượng tự triệt tiêu chu kỳ.
+    \item \textit{LFU:} Theo dõi tần suất truy cập từng dòng bằng bộ đếm bão hòa $4\text{-bit/Way}$, tiêu tốn $1{,}024\,\text{bit}$ bộ đếm cùng $128\,\text{bit}$ LRU phá hòa. LFU bảo vệ tốt các dòng truy cập nhiều trước nhiễu quét tuần tự, nhưng dễ gặp hiện tượng ô nhiễm bộ đệm khi tập dữ liệu làm việc chuyển pha.
+\end{itemize}
+
+\subsection{Mô hình đánh giá hiệu năng theo AMAT và Speedup}
+Để lượng hóa hiệu quả của hệ thống phân cấp bộ nhớ, báo cáo sử dụng chỉ số thời gian truy cập bộ nhớ trung bình AMAT \cite{hennessy_patterson_caqa}:
+\begin{equation}
+\label{eq:amat_general}
+\text{AMAT} = \text{Hit Time} + \text{Miss Rate} \times \text{Miss Penalty}
+\end{equation}
+Trong đó $\text{Hit Rate} = \frac{N_{\text{hit}}}{N_{\text{total}}}$ và $\text{Miss Rate} = 1 - \text{Hit Rate} = \frac{N_{\text{miss}}}{N_{\text{total}}}$. Giá trị $T_{\text{hit}} = 1$ chu kỳ là độ trễ phục vụ một thao tác Cache Hit, còn độ phạt trượt trong Phương trình~\eqref{eq:amat_general} là số chu kỳ chờ phụ trội so với Hit, bằng $9$ chu kỳ với Clean Miss và $17$ chu kỳ với Dirty Miss. Vì thiết kế phân biệt hai loại Miss này với độ trễ toàn phần $T_{\text{clean}} = 10$ và $T_{\text{dirty}} = 18$ chu kỳ, tổng số chu kỳ xử lý và AMAT thực nghiệm được tính theo:
+\begin{equation}
+\label{eq:amat_decomposed}
+\text{Total Cycles} = N_{\text{hit}} \cdot T_{\text{hit}} + N_{\text{clean\_miss}} \cdot T_{\text{clean}} + N_{\text{dirty\_miss}} \cdot T_{\text{dirty}}, \quad \text{AMAT} = \frac{\text{Total Cycles}}{N_{\text{total}}}
+\end{equation}
+Khi đối chiếu với cấu hình không có Cache, trong đó CPU truy cập trực tiếp DRAM với độ trễ $T_{\text{no-cache}}$ chu kỳ mỗi giao dịch, hệ số tăng tốc Speedup được xác định bởi tỷ số tổng thời gian xử lý trên cùng chuỗi địa chỉ:
+\begin{equation}
+\label{eq:speedup}
+\text{Speedup} = \frac{T_{\text{total, no-cache}}}{T_{\text{total, cache}}} = \frac{\text{AMAT}_{\text{no-cache}}}{\text{AMAT}_{\text{cache}}}
+\end{equation}
+
+\section{Kiến trúc tổng quan hệ thống và tổ chức mã nguồn}
+Hệ thống kiểm thử được tổ chức theo mô hình ba tầng như minh họa trên Hình~\ref{fig:system_hierarchy}: khối sinh kích thích từ CPU/Testbench \texttt{tb\_cache\_top} giao tiếp qua bus $32\text{-bit}$ với bộ điều khiển Cache L1 $4\,\text{KB}$ \texttt{cache\_top}, còn phía dưới bộ điều khiển Cache nối với mô hình DRAM $256\,\text{KB}$ \texttt{main\_memory\_model} qua bus $128\text{-bit}$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, node distance=1.8cm]
+    \node[regbox, minimum width=3.2cm, minimum height=1.5cm] (cpu)
+        {\textbf{CPU / Testbench}\\(\texttt{tb\_cache\_top})\\{\scriptsize 100\,MHz, 32-bit Word}};
+    \node[membox, minimum width=3.8cm, minimum height=1.65cm, right=of cpu] (cache)
+        {\textbf{4\,KB L1 Cache}\\(\texttt{cache\_top})\\{\scriptsize 2-Way Set-Assoc. (128 Sets)}};
+    \node[logicbox, minimum width=3.3cm, minimum height=1.5cm, right=of cache] (dram)
+        {\textbf{Mô hình DRAM}\\(\texttt{main\_memory\_model})\\{\scriptsize 256\,KB, Line 128-bit}};
+
+    \draw[{Stealth[length=4.5pt]}-{Stealth[length=4.5pt]}, thick, draw=red!75!black]
+        (cpu.east) -- node[above, font=\scriptsize]{Bus 32-bit}
+                      node[below, font=\scriptsize, text=blue!80!black]{Hit: \textbf{1 chu kỳ}} (cache.west);
+    \draw[{Stealth[length=4.5pt]}-{Stealth[length=4.5pt]}, thick, draw=blue!75!black]
+        (cache.east) -- node[above, font=\scriptsize]{Bus 128-bit}
+                        node[below, font=\scriptsize, text=red!75!black]{Miss: \textbf{10 / 18 chu kỳ}} (dram.west);
+\end{tikzpicture}
+\caption{Kiến trúc kết nối tổng quan giữa CPU, Cache L1 4\,KB và mô hình DRAM}
+\label{fig:system_hierarchy}
+\end{figure}
+
+Mã nguồn thiết kế RTL và mô phỏng của dự án được tổ chức theo từng module chức năng như liệt kê trong Bảng~\ref{tab:repo_structure}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.3cm} l X}
+\toprule
+\textbf{Tệp mã nguồn} & \textbf{Loại / Thuộc tính} & \textbf{Chức năng đảm nhiệm trong hệ thống} \\
+\midrule
+\texttt{rtl/cache\_defines.vh} & Header RTL & Khai báo toàn bộ hằng số kiến trúc, chỉ số lát cắt bit địa chỉ và mã hóa 5 trạng thái FSM. \\
+\texttt{rtl/tag\_array.v} & Synthesizable RTL & Lưu trữ $128$ mục \texttt{Tag} $21\text{-bit}$, \texttt{Valid} $1\text{-bit}$ và \texttt{Dirty} $1\text{-bit}$ cho một Way. \\
+\texttt{rtl/data\_array.v} & Synthesizable RTL & Lưu trữ $128$ dòng dữ liệu $128\text{-bit}$ ($2\,\text{KB}$) cho một Way; hỗ trợ ghi trọn dòng/theo Word và MUX đọc 4-sang-1. \\
+\texttt{rtl/lru\_logic.v} & Synthesizable RTL & Lưu $128$ bit trạng thái True LRU và mạch tổ hợp chọn \texttt{victim\_way} theo 3 mức ưu tiên. \\
+\texttt{rtl/cache\_controller.v} & Synthesizable RTL & Bộ điều khiển FSM 5 trạng thái, thanh ghi chốt trạng thái, mạch trộn từ \texttt{merged\_line} và logic điều khiển bus. \\
+\texttt{rtl/cache\_top.v} & Synthesizable RTL & Module đỉnh kết nối 2 Way SRAM, \texttt{u\_lru\_logic}, \texttt{u\_controller}, mạch so sánh Tag song song và mạch Refill Bypass. \\
+\texttt{sim/main\_memory\_model.v} & Behavioral Sim & Mô phỏng DRAM $256\,\text{KB}$ bus $128\text{-bit}$ với độ trễ $6$ chu kỳ đếm và cơ chế chống giao dịch ảo. \\
+\texttt{sim/tb\_cache\_top.v} & Testbench Sim & Phát xung $100\,\text{MHz}$, kiểm thử tự động 8 kịch bản, đo Hit/Miss Rate, tổng chu kỳ và AMAT. \\
+\texttt{rtl/nocache\_controller.v} & Synthesizable RTL & Bộ điều khiển cơ sở không có Cache gồm $2$ trạng thái, nối CPU trực tiếp tới DRAM để đo Speedup đối chứng. \\
+\texttt{rtl/replacement\_policy.v} & Synthesizable RTL & Khối chọn Victim tham số hóa $4$ thuật toán: True LRU, FIFO, Random LFSR và LFU 4-bit. \\
+\texttt{rtl/cache\_top\_policy.v} & Synthesizable RTL & Phiên bản \texttt{cache\_top} tích hợp tham số \texttt{REPL\_POLICY} phục vụ thí nghiệm so sánh thuật toán. \\
+\texttt{sim/direct\_dram\_model.v} & Behavioral Sim & Mô hình DRAM $32\text{-bit}$ dung lượng $256\,\text{KB}$, đồng bộ tham số trễ với \texttt{main\_memory\_model.v} cho cấu hình Không có Cache. \\
+\texttt{sim/tb\_cache\_vs\_nocache.v} & Benchmark Sim & Đo thời gian xử lý, AMAT, Speedup và lưu lượng DRAM giữa Có Cache và Không Cache trên $6$ tải và $4$ mức trễ DRAM. \\
+\texttt{sim/\allowbreak tb\_replacement\_compare.v} & Benchmark Sim & Đo song song $4$ thuật toán thay thế trên $5$ kịch bản tải đặc trưng và xuất dữ liệu CSV. \\
+\bottomrule
+\end{tabularx}
+\caption{Tổ chức mã nguồn RTL và mô phỏng trong dự án}
+\label{tab:repo_structure}
+\end{table}
+
+\end{document}

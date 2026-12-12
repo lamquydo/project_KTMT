@@ -1,0 +1,46 @@
+\documentclass[12pt,openany]{report}
+\usepackage{preamble}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\pagenumbering{gobble}
+\subfile{chapter/title}
+
+\clearpage
+\hypersetup{pageanchor=true}
+\pagenumbering{roman}
+
+\subfile{chapter/abstract}
+\clearpage
+\subfile{chapter/section0_loimodau}
+\clearpage
+
+\phantomsection
+\addcontentsline{toc}{chapter}{Mục lục}
+\tableofcontents
+\clearpage
+
+\phantomsection
+\addcontentsline{toc}{chapter}{Danh mục hình vẽ}
+\listoffigures
+\clearpage
+
+\phantomsection
+\addcontentsline{toc}{chapter}{Danh mục bảng biểu}
+\listoftables
+\clearpage
+
+\subfile{chapter/abbreviations}
+\clearpage
+
+\pagenumbering{arabic}
+\subfile{chapter/section1_abstract}
+\subfile{chapter/tung}
+\subfile{chapter/phuc}
+\subfile{chapter/do}
+\subfile{chapter/nhan}
+\subfile{chapter/ketluan}
+
+\printbibliography[heading=bibintoc,title={Tài liệu tham khảo}]
+
+\end{document}

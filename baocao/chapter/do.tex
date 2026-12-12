@@ -1,0 +1,499 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+\chapter{Thuật toán thay thế True LRU và Mô hình bộ nhớ chính DRAM}
+\label{chap:lru_dram}
+
+Chương~\ref{chap:lru_dram} trình bày thiết kế hai khối chức năng còn lại của hệ thống Cache 2-Way Set-Associative: khối quản lý chính sách thay thế True LRU trong \texttt{rtl/lru\_logic.v} dùng để chọn đường nạn nhân khi tập hợp đầy, và mô hình hành vi bộ nhớ chính DRAM trong \texttt{sim/main\_memory\_model.v} phục vụ kiểm chứng các kịch bản nạp dòng và ghi trả dữ liệu bẩn.
+
+\section{Thiết kế khối thuật toán thay thế True LRU}
+
+\subsection{Bài toán thay thế dòng Cache và lựa chọn True LRU 2-Way}
+Trong kiến trúc Cache kết hợp theo tập hợp, mỗi Set chỉ có số lượng Way hữu hạn. Khi xảy ra Cache Miss và tất cả các Way trong Set mục tiêu đều đang chứa dữ liệu hợp lệ, bộ điều khiển phải chọn một dòng đang lưu làm nạn nhân để thay thế và nhường chỗ nạp khối dữ liệu mới từ DRAM \cite{patterson_hennessy_cod, stallings_coa}.
+
+Để khai thác tính cục bộ theo thời gian, ba thuật toán thay thế phổ biến thường được cân nhắc \cite{belady_1966, hennessy_patterson_caqa}. Thuật toán FIFO thay thế dòng nạp vào tập hợp sớm nhất mà không xét đến việc dòng đó có được truy cập lại hay không, nên dễ trục xuất nhầm các biến vòng lặp hay dùng. Thuật toán Random chọn ngẫu nhiên một đường để thay thế, có phần cứng đơn giản nhưng không tận dụng được lịch sử truy cập. Trong khi đó, thuật toán LRU luôn chọn thay thế dòng lâu chưa sử dụng nhất và giữ lại đường vừa truy cập gần nhất MRU.
+
+Mặc dù chi phí phần cứng của True LRU tăng nhanh khi $N \ge 4$ do phải dùng ma trận $O(N^2)$ bit hoặc các bộ đếm tuổi $O(N \log_2 N)$ bit, trên kiến trúc 2-Way Set-Associative, thứ tự thời gian giữa Way 0 và Way 1 trong một Set chỉ có hai trạng thái đối xứng. Vì vậy, thiết kế thực hiện đúng thuật toán True LRU chỉ bằng $1$ bit trạng thái cho mỗi Set, tức $128\,\text{bit}$ cho toàn bộ Cache $4\,\text{KB}$, giữ chi phí phần cứng ở mức thấp.
+
+\subsection{Kiến trúc khối, quy ước trạng thái và đặc tả tín hiệu}
+Module \texttt{rtl/lru\_logic.v} được phân tách thành ba thành phần phối hợp: mảng thanh ghi trạng thái \texttt{lru\_mem[0:127]}, mạch tuần tự cập nhật trạng thái và mạch tổ hợp chọn \texttt{victim\_way}. Sơ đồ khối giao diện chuẩn ký hiệu phần cứng của module được trình bày trên Hình~\ref{fig:lru_block}, và ý nghĩa từng cổng được đặc tả trong Bảng~\ref{tab:lru_ports}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth,
+    moduleblock/.style={draw=black!85, rounded corners=3pt, align=center, minimum width=4.6cm, line width=0.85pt, font=\sffamily\small}]
+
+    \draw[dashed, draw=black!55, rounded corners=4pt, line width=0.8pt, fill=gray!4]
+        (-2.35,-2.35) rectangle (2.95,2.70);
+
+    \node[moduleblock, fill=blue!10, minimum height=1.50cm] (seq) at (0.4, 1.75)
+        {\textbf{Logic cập nhật trạng thái}};
+    \node[moduleblock, fill=green!10, minimum height=1.00cm] (mem) at (0.4, 0.0)
+        {\textbf{Mảng thanh ghi LRU}\\{\footnotesize ($128 \times 1\text{-bit}$)}};
+    \node[moduleblock, fill=orange!12, minimum height=1.05cm] (comb) at (0.4, -1.65)
+        {\textbf{Logic chọn Victim Way}};
+
+    \node[anchor=east, font=\ttfamily\footnotesize] at (-2.75, 2.30) {clk};
+    \node[anchor=east, font=\ttfamily\footnotesize] at (-2.75, 1.98) {rst\_n};
+    \node[anchor=east, font=\ttfamily\footnotesize] at (-2.75, 1.66) {lru\_update};
+    \node[anchor=east, font=\ttfamily\footnotesize] at (-2.75, 1.34) {access\_way};
+    \node[anchor=east, font=\ttfamily\footnotesize] at (-2.75, 0.0)  {index[6:0]};
+    \node[anchor=east, font=\ttfamily\footnotesize] at (-2.75,-1.40) {valid0};
+    \node[anchor=east, font=\ttfamily\footnotesize] at (-2.75,-1.88) {valid1};
+
+    \node[anchor=west, font=\ttfamily\footnotesize] at (3.45,-0.82) {lru\_bit};
+    \node[anchor=west, font=\ttfamily\footnotesize] at (3.45,-1.65) {victim\_way};
+
+    % Clock triangle and reset bubble
+    \draw[thick] (-2.70, 2.30) -- (-1.90, 2.30);
+    \draw[thick] (-1.90, 2.39) -- (-1.72, 2.30) -- (-1.90, 2.21);
+    \draw[thick] (-2.70, 1.98) -- (-2.00, 1.98);
+    \draw[thick, fill=white] (-1.95, 1.98) circle (0.05cm);
+    \draw[->, thick] (-2.70, 1.66) -- (-1.90, 1.66);
+    \draw[->, thick] (-2.70, 1.34) -- (-1.90, 1.34);
+
+    % 7-bit bus index
+    \draw[->, thick] (-2.70, 0.0) -- (-1.90, 0.0);
+    \draw[thick] (-2.42, -0.09) -- (-2.30, 0.09) node[above, font=\tiny, inner sep=1pt] {$7$};
+    \fill (-2.22, 0.0) circle (1.6pt);
+    \draw[->, thick] (-2.22, 0.0) |- (-1.90, 1.15);
+
+    \draw[->, thick] (-2.70, -1.40) -- (-1.90, -1.40);
+    \draw[->, thick] (-2.70, -1.88) -- (-1.90, -1.88);
+
+    \draw[->, thick] (seq.south) -- (mem.north);
+    \draw[->, thick] (mem.south) -- (comb.north) coordinate[midway] (lrubranch);
+    \fill (lrubranch) circle (1.6pt);
+    \draw[->, thick] (lrubranch) -- (3.40, -0.82);
+    \node[font=\ttfamily\footnotesize, left] at (lrubranch) {lru\_bit};
+    \draw[->, thick] (comb.east) -- (3.40, -1.65);
+\end{tikzpicture}
+\caption{Sơ đồ khối module \texttt{rtl/lru\_logic.v} với ký hiệu phần cứng chuẩn}
+\label{fig:lru_block}
+\end{figure}
+
+Quy ước mã hóa $1\text{-bit}$ trong mảng \texttt{lru\_mem[0:127]} được xác định như sau:
+\begin{itemize}
+    \item \texttt{lru\_bit == 1'b0}: Way 0 là đường ít được sử dụng gần đây nhất, còn Way 1 là MRU.
+    \item \texttt{lru\_bit == 1'b1}: Way 1 là đường ít được sử dụng gần đây nhất, còn Way 0 là MRU.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l c c X}
+\toprule
+\textbf{Cổng tín hiệu} & \textbf{Chiều} & \textbf{Độ rộng (bit)} & \textbf{Ý nghĩa và quy ước hoạt động} \\
+\midrule
+\texttt{clk}, \texttt{rst\_n} & In & $1, 1$ & Xung nhịp đồng bộ cạnh lên và Reset bất đồng bộ tích cực mức thấp. \\
+\texttt{index} & In & $7$ & Chỉ số tập hợp từ \texttt{0} đến \texttt{127} chọn bit \texttt{lru\_mem[index]} cần đọc hoặc cập nhật. \\
+\texttt{valid0}, \texttt{valid1} & In & $1, 1$ & Trạng thái hợp lệ hiện tại của Way 0 và Way 1 trong tập hợp đang xét. \\
+\texttt{lru\_update} & In & $1$ & Tín hiệu cho phép cập nhật bit LRU, kích hoạt trong $1$ chu kỳ khi Hit hoặc Refill. \\
+\texttt{access\_way} & In & $1$ & Chỉ định Way vừa truy cập: \texttt{0} ứng với Way 0, \texttt{1} ứng với Way 1. \\
+\texttt{lru\_bit} & Out & $1$ & Giá trị bit trạng thái LRU hiện hành của tập hợp \texttt{index}. \\
+\texttt{victim\_way} & Out & $1$ & Ngõ ra tổ hợp chỉ định Way nạn nhân được chọn nếu xảy ra Miss. \\
+\bottomrule
+\end{tabularx}
+\caption{Bảng đặc tả giao diện cổng của module \texttt{rtl/lru\_logic.v}}
+\label{tab:lru_ports}
+\end{table}
+
+\subsection{Mạch tuần tự cập nhật mảng trạng thái \texttt{lru\_mem}}
+Quá trình cập nhật trạng thái trong \texttt{lru\_logic.v} tuân theo lưu đồ trên Hình~\ref{fig:lru_seq_flow}. Khi tín hiệu \texttt{rst\_n = 0}, toàn bộ $128$ phần tử của mảng \texttt{lru\_mem} được khởi tạo bất đồng bộ về \texttt{1'b0}. Trong hoạt động bình thường tại sườn lên xung nhịp \texttt{clk}, nếu \texttt{lru\_update == 1'b1}, hệ thống đảo ngược chỉ số đường vừa truy cập: truy cập \texttt{access\_way = 0} thì gán \texttt{lru\_mem[index] <= 1'b1} để đánh dấu Way 1 là LRU; ngược lại, truy cập \texttt{access\_way = 1} thì gán \texttt{lru\_mem[index] <= 1'b0} để đánh dấu Way 0 là LRU, tương đương phép gán \texttt{lru\_mem[index] <= \textasciitilde{}access\_way}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\footnotesize},
+    cond/.style={diamond, aspect=2.1, draw=black!85, fill=blue!10, align=center, inner sep=1.5pt, line width=0.8pt},
+    act/.style={rectangle, rounded corners=3pt, draw=black!85, align=center, minimum height=0.82cm, line width=0.8pt}]
+
+    \node[cond] (rst) at (0, 2.2) {\texttt{rst\_n == 0?}};
+    \node[cond] (upd) at (0, 0.2) {\texttt{lru\_update == 1?}};
+
+    \node[act, fill=red!10, text width=3.6cm] (do_rst) at (4.6, 2.2)
+        {Reset bất đồng bộ\\ \texttt{lru\_mem[0:127] <= 0}};
+    \node[act, fill=gray!12, text width=3.6cm] (hold) at (4.6, 0.2)
+        {Giữ nguyên\\ trạng thái cũ};
+    \node[act, fill=green!12, text width=5.4cm] (do_upd) at (0, -1.8)
+        {\textbf{Cập nhật tại sườn lên \texttt{clk}:}\\ \texttt{lru\_mem[index] <= \textasciitilde{}access\_way}};
+
+    \draw[->, thick, red!75!black] (rst.east) -- node[above, font=\scriptsize] {Có} (do_rst.west);
+    \draw[->, thick] (rst.south) -- node[right, font=\scriptsize] {Không} (upd.north);
+    \draw[->, thick] (upd.east) -- node[above, font=\scriptsize] {Không} (hold.west);
+    \draw[->, thick, green!50!black] (upd.south) -- node[right, font=\scriptsize] {Có} (do_upd.north);
+\end{tikzpicture}
+\caption{Lưu đồ thuật toán cập nhật trạng thái tuần tự trong \texttt{rtl/lru\_logic.v}}
+\label{fig:lru_seq_flow}
+\end{figure}
+
+\subsection{Mạch tổ hợp 3 mức ưu tiên chọn Victim Way}
+Việc lựa chọn đường nạn nhân \texttt{victim\_way} được thực hiện bằng mạch tổ hợp \texttt{always @(*)} theo ba mức ưu tiên trên Hình~\ref{fig:lru_comb_flow}:
+\begin{enumerate}
+    \item Nếu \texttt{valid0 == 1'b0}, chọn \texttt{victim\_way = 1'b0} để nạp vào Way 0 đang trống.
+    \item Nếu Way 0 đã có dữ liệu nhưng \texttt{valid1 == 1'b0}, chọn \texttt{victim\_way = 1'b1} để nạp vào Way 1 đang trống.
+    \item Chỉ khi cả hai đường đều hợp lệ với \texttt{valid0 == 1'b1} và \texttt{valid1 == 1'b1}, mạch mới gán \texttt{victim\_way = lru\_bit}.
+\end{enumerate}
+
+Thứ tự ưu tiên này giúp lấp đầy sức chứa 2-Way trong giai đoạn khởi động nguội, tránh trục xuất nhầm một đường đang chứa dữ liệu hợp lệ khi đường còn lại trong cùng Set vẫn còn trống. Mã nguồn của mạch tuần tự và mạch tổ hợp trong \texttt{rtl/lru\_logic.v} được thể hiện ở Đoạn mã~\ref{lst:lru_logic}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\footnotesize},
+    check/.style={diamond, aspect=2.1, draw=black!85, fill=blue!10, align=center, inner sep=1.5pt, line width=0.8pt},
+    result/.style={draw=black!85, rounded corners=3pt, align=center, fill=green!12, minimum width=2.8cm, minimum height=0.78cm, line width=0.8pt}]
+
+    \node[check] (c0) at (0, 1.8) {\texttt{valid0 == 0?}};
+    \node[check] (c1) at (0, 0.0) {\texttt{valid1 == 0?}};
+
+    \node[result] (r0) at (4.1, 1.8) {Chọn \texttt{victim\_way = 0}};
+    \node[result] (r1) at (4.1, 0.0) {Chọn \texttt{victim\_way = 1}};
+    \node[result, fill=orange!15] (rlru) at (4.1, -1.7) {Chọn \texttt{victim\_way = lru\_bit}};
+    \node[font=\ttfamily\scriptsize] (lin) at (4.1, -2.7) {lru\_bit};
+
+    \draw[->, thick, green!50!black] (c0.east) -- node[above, font=\scriptsize] {Có} (r0.west);
+    \draw[->, thick] (c0.south) -- node[right, font=\scriptsize] {Không} (c1.north);
+    \draw[->, thick, green!50!black] (c1.east) -- node[above, font=\scriptsize] {Có} (r1.west);
+    \draw[->, thick, orange!80!black] (c1.south) |- node[pos=0.75, above, font=\scriptsize] {Không (Set đầy)} (rlru.west);
+    \draw[->, thick, orange!80!black] (lin.north) -- (rlru.south);
+\end{tikzpicture}
+\caption{Lưu đồ mạch tổ hợp 3 mức ưu tiên chọn đường nạn nhân \texttt{victim\_way}}
+\label{fig:lru_comb_flow}
+\end{figure}
+
+\begin{lstlisting}[style=verilogstyle, caption={Hiện thực mạch tuần tự và tổ hợp trong \texttt{rtl/lru\_logic.v}}, label={lst:lru_logic}]
+always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+        for (i = 0; i < NUM_SETS; i = i + 1) begin
+            lru_mem[i] <= 1'b0;
+        end
+    end
+    else if (lru_update) begin
+        if (access_way == 1'b0)
+            lru_mem[index] <= 1'b1;
+        else
+            lru_mem[index] <= 1'b0;
+    end
+end
+
+assign lru_bit = lru_mem[index];
+
+always @(*) begin
+    if (valid0 == 1'b0)
+        victim_way = 1'b0;
+    else if (valid1 == 1'b0)
+        victim_way = 1'b1;
+    else
+        victim_way = lru_bit;
+end
+\end{lstlisting}
+
+\subsection{Phối hợp điều khiển giữa \texttt{cache\_controller} và \texttt{lru\_logic}}
+Trong kiến trúc đỉnh \texttt{cache\_top}, cổng \texttt{lru\_access\_way} của \texttt{cache\_controller} được nối trực tiếp tới cổng \texttt{access\_way} của \texttt{lru\_logic}. Sự tương tác giữa hai khối diễn ra qua ba tình huống như trên Hình~\ref{fig:lru_ctrl_coop}. Khi xảy ra Cache Miss tại \texttt{STATE\_COMPARE\_TAG}, bộ điều khiển chốt giá trị tổ hợp \texttt{victim\_way} vào thanh ghi \texttt{latched\_victim\_way} cùng Tag và dữ liệu cũ, giúp cố định đường nạp mới suốt $8$ đến $16$ chu kỳ chờ DRAM. Khi xảy ra Cache Hit tại \texttt{STATE\_COMPARE\_TAG}, bộ điều khiển bật \texttt{lru\_update = 1} và gán \texttt{lru\_access\_way = hit\_way} để đánh dấu Way vừa trúng thành MRU. Cuối cùng, khi hoàn tất nạp dòng tại \texttt{STATE\_REFILL\_UPDATE}, bộ điều khiển bật \texttt{lru\_update = 1} với \texttt{lru\_access\_way = latched\_victim\_way} để chuyển Way vừa nạp sang trạng thái MRU.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\footnotesize}]
+    \draw[dashed, draw=black!60, rounded corners=4pt, line width=0.8pt, fill=gray!4]
+        (-3.3, 0.85) rectangle (3.4, 2.70);
+    \node[font=\footnotesize] at (0.05, 2.40) {\textbf{\texttt{cache\_controller} (FSM)}};
+
+    \node[draw=black!85, fill=blue!10, rounded corners=3pt, align=center, minimum width=2.8cm, minimum height=1.0cm, line width=0.8pt]
+        (cmp) at (-1.65, 1.55) {\textbf{\texttt{COMPARE\_TAG}}\\[-1pt]{\scriptsize Kiểm tra Hit / Miss}};
+    \node[draw=black!85, fill=orange!12, rounded corners=3pt, align=center, minimum width=2.8cm, minimum height=1.0cm, line width=0.8pt]
+        (ref) at (1.75, 1.55) {\textbf{\texttt{REFILL\_UPDATE}}\\[-1pt]{\scriptsize Hoàn tất nạp Line}};
+
+    \node[draw=black!85, fill=green!10, rounded corners=3pt, align=center, minimum width=6.2cm, minimum height=1.05cm, line width=0.9pt]
+        (lru) at (0.05, -1.65) {\textbf{\texttt{lru\_logic} ($128 \times 1\text{-bit}$)}\\[-1pt]{\scriptsize Cập nhật bit LRU \& Chọn nạn nhân}};
+
+    \draw[->, thick, red!75!black] (-2.70, -1.12) -- (-2.70, 1.05);
+    \node[anchor=west, align=left, font=\scriptsize] at (-2.62, -0.04)
+        {\textbf{\textcolor{red!75!black}{Miss:}}\\ \texttt{victim\_way}\\ (chốt \texttt{latched})};
+
+    \draw[->, thick, blue!75!black] (-0.65, 1.05) -- (-0.65, -1.12);
+    \node[anchor=west, align=left, font=\scriptsize] at (-0.57, -0.04)
+        {\textbf{\textcolor{blue!75!black}{Hit:}}\\ \texttt{lru\_update = 1}\\ \texttt{hit\_way}};
+
+    \draw[->, thick, green!45!black] (1.35, 1.05) -- (1.35, -1.12);
+    \node[anchor=west, align=left, font=\scriptsize] at (1.43, -0.04)
+        {\textbf{\textcolor{green!45!black}{Refill:}}\\ \texttt{lru\_update = 1}\\ \texttt{latched\_victim\_way}};
+\end{tikzpicture}
+\caption{Sơ đồ phối hợp điều khiển giữa \texttt{cache\_controller} và \texttt{lru\_logic}}
+\label{fig:lru_ctrl_coop}
+\end{figure}
+
+\section{Thiết kế mô hình hành vi bộ nhớ chính DRAM}
+
+\subsection{Vai trò, vị trí hệ thống và giới hạn của mô hình hành vi}
+Để kiểm chứng bộ điều khiển Cache mà không phụ thuộc vào IP giao diện DRAM vật lý phức tạp như bộ điều khiển SDRAM/DDR hay giao diện AXI4 Slave, nhóm xây dựng mô hình hành vi \texttt{sim/main\_memory\_model.v}. Mô hình này giả lập không gian bộ nhớ chính $256\,\text{KB}$ cho các kịch bản Cold Miss, Conflict Miss, Write-Allocate và Write-Back; tạo độ trễ phản hồi đa chu kỳ với \texttt{LATENCY\_CYCLES = 6} để xác thực giao thức bắt tay; tách biệt logic thiết kế Cache khỏi bộ điều khiển DRAM vật lý để dễ cô lập lỗi; và nạp sẵn dữ liệu mẫu gắn với địa chỉ tại $t = 0$ giúp testbench tự kiểm tra và dễ đối chiếu trên dạng sóng.
+
+Về giới hạn, \texttt{main\_memory\_model.v} là mô hình hành vi chỉ phục vụ mô phỏng và không tổng hợp được do dùng khối \texttt{initial} khởi tạo mảng nhớ $256\,\text{KB}$. Mô hình sử dụng độ trễ cố định $6$ chu kỳ đếm, chưa mô phỏng chu kỳ làm tươi Refresh, đóng mở hàng Row-Buffer Hit/Miss hay độ trễ biến thiên của DRAM vật lý \cite{hennessy_patterson_caqa}.
+
+\subsection{Thông số kiến trúc, giao diện cổng và giải mã địa chỉ dòng}
+Mô hình được tham số hóa với \texttt{MEM\_LINES = 16384} dòng và \texttt{LATENCY\_CYCLES = 6}. Với độ rộng mỗi dòng $128\,\text{bit}$ ($16\,\text{Bytes}$), tổng dung lượng mô phỏng là $16{,}384 \times 16\,\text{Bytes} = 262{,}144\,\text{Bytes} = 256\,\text{KB}$. Sơ đồ khối giao diện ký hiệu phần cứng chuẩn và quy tắc giải mã địa chỉ dòng \texttt{line\_idx = mem\_addr[17:4]} được thể hiện trên Hình~\ref{fig:dram_pinout}, còn đặc tả chi tiết các cổng được tổng hợp trong Bảng~\ref{tab:dram_ports}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.92, transform shape]
+    \node[draw=black!80, fill=gray!10, minimum width=2.3cm, minimum height=0.80cm, align=center, font=\scriptsize, line width=0.8pt]
+        (hi) at (-2.6, 0) {Không dùng\\[-1pt]\texttt{[31:18]}};
+    \node[draw=black!80, fill=blue!10, minimum width=3.2cm, minimum height=0.80cm, align=center, font=\scriptsize, line width=0.8pt]
+        (idx) at (0.3, 0) {\texttt{line\_idx} ($14\text{b}$)\\[-1pt]\texttt{[17:4]}};
+    \node[draw=black!80, fill=gray!10, minimum width=1.9cm, minimum height=0.80cm, align=center, font=\scriptsize, line width=0.8pt]
+        (off) at (3.0, 0) {Offset\\[-1pt]\texttt{[3:0]}};
+\end{tikzpicture}
+\par\vspace{0.35em}
+{\scriptsize (a) Giải mã địa chỉ 32-bit \texttt{mem\_addr} thành chỉ số dòng $14\text{-bit}$.}
+\par\vspace{0.7em}
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\footnotesize}, scale=0.90, transform shape]
+    \draw[draw=black!85, fill=blue!8, rounded corners=2pt, line width=0.9pt]
+        (-1.25,-1.90) rectangle (1.25,1.90);
+    \node[align=center] at (0, 0) {\texttt{main\_memory}\\[-1pt]\texttt{\_model}};
+
+    \node[anchor=east] at (-2.30, 1.55) {\texttt{clk}};
+    \draw[thick] (-2.25, 1.55) -- (-1.25, 1.55);
+    \draw[thick] (-1.25, 1.65) -- (-1.07, 1.55) -- (-1.25, 1.45);
+
+    \node[anchor=east] at (-2.30, 0.93) {\texttt{rst\_n}};
+    \draw[thick] (-2.25, 0.93) -- (-1.34, 0.93);
+    \draw[thick, fill=white] (-1.295, 0.93) circle (0.045cm);
+
+    \node[anchor=east] at (-2.30, 0.31) {\texttt{mem\_req}};
+    \draw[->, thick] (-2.25, 0.31) -- (-1.25, 0.31);
+
+    \node[anchor=east] at (-2.30, -0.31) {\texttt{mem\_we}};
+    \draw[->, thick] (-2.25, -0.31) -- (-1.25, -0.31);
+
+    \node[anchor=east] at (-2.30, -0.93) {\texttt{mem\_addr[31:0]}};
+    \draw[->, thick] (-2.25, -0.93) -- (-1.25, -0.93);
+    \draw[thick] (-1.82, -1.02) -- (-1.70, -0.84) node[above, font=\scriptsize, inner sep=1pt] {$32$};
+
+    \node[anchor=east] at (-2.30, -1.55) {\texttt{mem\_wdata[127:0]}};
+    \draw[->, thick] (-2.25, -1.55) -- (-1.25, -1.55);
+    \draw[thick] (-1.82, -1.64) -- (-1.70, -1.46) node[above, font=\scriptsize, inner sep=1pt] {$128$};
+
+    \draw[->, thick] (1.25, 0.62) -- (2.25, 0.62);
+    \draw[thick] (1.68, 0.53) -- (1.80, 0.71) node[above, font=\scriptsize, inner sep=1pt] {$128$};
+    \node[anchor=west] at (2.30, 0.62) {\texttt{mem\_rdata[127:0]}};
+
+    \draw[->, thick] (1.25, -0.62) -- (2.25, -0.62);
+    \node[anchor=west] at (2.30, -0.62) {\texttt{mem\_ready}};
+\end{tikzpicture}
+\par\vspace{0.25em}
+{\scriptsize (b) Sơ đồ khối giao tiếp $128\text{-bit}$ của \texttt{main\_memory\_model}.}
+\caption{Giải mã địa chỉ dòng và sơ đồ khối giao tiếp của \texttt{sim/main\_memory\_model.v}}
+\label{fig:dram_pinout}
+\end{figure}
+
+Vì mọi giao dịch DRAM đều truyền tải cả dòng $16\,\text{Bytes}$, $4$ bit thấp \texttt{mem\_addr[3:0]} được bỏ qua; $14$ bit tiếp theo \texttt{mem\_addr[17:4]} vừa đủ để định địa chỉ $2^{14} = 16{,}384$ dòng trong mảng \texttt{mem\_storage}.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l c c X}
+\toprule
+\textbf{Cổng tín hiệu} & \textbf{Chiều} & \textbf{Độ rộng (bit)} & \textbf{Chức năng trong giao thức DRAM} \\
+\midrule
+\texttt{clk}, \texttt{rst\_n} & In & $1, 1$ & Xung nhịp đồng bộ và Reset mức thấp cho các thanh ghi điều khiển. \\
+\texttt{mem\_req} & In & $1$ & Tín hiệu yêu cầu truy cập bộ nhớ chính từ Cache Controller. \\
+\texttt{mem\_we} & In & $1$ & Chọn chế độ: \texttt{0} là đọc dòng nạp Cache, \texttt{1} là ghi trả dòng bẩn. \\
+\texttt{mem\_addr} & In & $32$ & Địa chỉ byte $32\text{-bit}$ căn chỉnh 16\,Bytes; lấy lát cắt \texttt{[17:4]} làm \texttt{line\_idx}. \\
+\texttt{mem\_wdata} & In & $128$ & Dữ liệu $128\text{-bit}$ cần ghi trả khi \texttt{mem\_we = 1}. \\
+\texttt{mem\_rdata} & Out & $128$ & Dữ liệu $128\text{-bit}$ đọc ra sau khi đếm đủ \texttt{LATENCY\_CYCLES}. \\
+\texttt{mem\_ready} & Out & $1$ & Xung báo hoàn tất giao dịch phát ra đúng $1$ chu kỳ xung nhịp. \\
+\bottomrule
+\end{tabularx}
+\caption{Bảng đặc tả giao diện cổng của \texttt{sim/main\_memory\_model.v}}
+\label{tab:dram_ports}
+\end{table}
+
+\subsection{Tổ chức mảng lưu trữ và cơ chế khởi tạo dữ liệu mẫu}
+Mảng bộ nhớ \texttt{mem\_storage[0:MEM\_LINES-1]} gồm $16{,}384$ phần tử, mỗi phần tử $128\,\text{bit}$ đóng gói $4$ Word $32\text{-bit}$ theo thứ tự Little-Endian Word, trong đó \texttt{W3} nằm ở các bit cao \texttt{[127:96]} và \texttt{W0} nằm ở các bit thấp \texttt{[31:0]}. Tại thời điểm $t = 0$, khối \texttt{initial} tự động điền giá trị vào từng Word theo công thức \texttt{32'h1000\_0000 | (i * 16 + offset)}, chẳng hạn địa chỉ \texttt{0x0000\_1004} luôn chứa giá trị khởi tạo \texttt{0x1000\_1004}. Cách khởi tạo này giúp testbench tính nhanh được dữ liệu kỳ vọng mà không cần tệp nạp bộ nhớ rời, như minh họa trên Hình~\ref{fig:dram_init} và Đoạn mã~\ref{lst:dram_init}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\footnotesize}]
+    \node[draw=black!85, fill=blue!8, rounded corners=3pt, minimum width=6.4cm, minimum height=0.75cm, align=center, line width=0.85pt]
+        (addr) at (0, 2.2) {Giải mã chỉ số dòng: \texttt{line\_idx = mem\_addr[17:4]}};
+    \node[draw=black!85, fill=green!10, rounded corners=3pt, minimum width=6.8cm, minimum height=1.10cm, align=center, line width=0.85pt]
+        (arr) at (0, 0.55) {\texttt{mem\_storage[0:16383]}\\[-1pt]$16{,}384\text{ dòng} \times 128\text{-bit} = 256\,\text{KB}$};
+
+    \draw[->, thick] (addr.south) -- node[right, font=\scriptsize] {$14\text{ bit}$ địa chỉ} (arr.north);
+
+    \draw[dashed, draw=black!55] (-3.4, 0.0) -- (-3.6, -0.82);
+    \draw[dashed, draw=black!55] (3.4, 0.0) -- (3.6, -0.82);
+
+    \node[draw=black!80, fill=green!8, minimum width=1.8cm, minimum height=0.78cm, align=center, font=\scriptsize, line width=0.8pt]
+        at (-2.7, -1.22) {\texttt{W3 [127:96]}\\[-1pt]\texttt{Base + 12}};
+    \node[draw=black!80, fill=green!8, minimum width=1.8cm, minimum height=0.78cm, align=center, font=\scriptsize, line width=0.8pt]
+        at (-0.9, -1.22) {\texttt{W2 [95:64]}\\[-1pt]\texttt{Base + 8}};
+    \node[draw=black!80, fill=green!8, minimum width=1.8cm, minimum height=0.78cm, align=center, font=\scriptsize, line width=0.8pt]
+        at (0.9, -1.22) {\texttt{W1 [63:32]}\\[-1pt]\texttt{Base + 4}};
+    \node[draw=black!80, fill=green!8, minimum width=1.8cm, minimum height=0.78cm, align=center, font=\scriptsize, line width=0.8pt]
+        at (2.7, -1.22) {\texttt{W0 [31:0]}\\[-1pt]\texttt{Base + 0}};
+
+    \node[font=\scriptsize, text=black!80] at (0, -1.95)
+        {Mỗi Word khởi tạo tại $t = 0$: \texttt{32'h1000\_0000 | Addr} (\texttt{Base = i * 16})};
+\end{tikzpicture}
+\caption{Cấu trúc mảng lưu trữ \texttt{mem\_storage} và định dạng dòng dữ liệu 128-bit}
+\label{fig:dram_init}
+\end{figure}
+
+\begin{lstlisting}[style=verilogstyle, caption={Khai báo mảng nhớ và khối khởi tạo dữ liệu mẫu trong \texttt{sim/main\_memory\_model.v}}, label={lst:dram_init}]
+reg [`LINE_WIDTH-1:0] mem_storage [0:MEM_LINES-1];
+wire [13:0] line_idx = mem_addr[17:4];
+
+integer i;
+reg [31:0] init_w0, init_w1, init_w2, init_w3;
+initial begin
+    for (i = 0; i < MEM_LINES; i = i + 1) begin
+        init_w0 = 32'h1000_0000 | (i * 16 + 0);
+        init_w1 = 32'h1000_0000 | (i * 16 + 4);
+        init_w2 = 32'h1000_0000 | (i * 16 + 8);
+        init_w3 = 32'h1000_0000 | (i * 16 + 12);
+        mem_storage[i] = {init_w3, init_w2, init_w1, init_w0};
+    end
+end
+\end{lstlisting}
+
+\subsection{Khối thanh ghi chốt, xử lý reset và cơ chế chống giao dịch ảo 2 lớp}
+Khi mô hình đang ở trạng thái rảnh \texttt{!busy} và nhận được yêu cầu hợp lệ, các thanh ghi nội bộ sẽ chốt thông tin giao dịch gồm \texttt{latched\_we}, \texttt{latched\_line\_idx}, \texttt{latched\_wdata}, bật cờ \texttt{busy <= 1'b1} và đặt bộ đếm \texttt{latency\_counter <= 4'd1} như trên Hình~\ref{fig:dram_latch}.
+
+Khối mạch tuần tự này có hai đặc điểm kỹ thuật chính. Thứ nhất, khi \texttt{rst\_n = 0}, mạch chỉ đưa các thanh ghi điều khiển và ngõ ra như \texttt{busy}, \texttt{latency\_counter}, \texttt{latched\_*}, \texttt{mem\_ready} và \texttt{mem\_rdata} về \texttt{0}, đồng thời không xóa mảng \texttt{mem\_storage} để giữ lại dữ liệu mẫu đã nạp tại $t = 0$. Thứ hai, để tránh phát sinh giao dịch ảo khi kết thúc truyền tải, DRAM hạ \texttt{busy <= 1'b0} và bật \texttt{mem\_ready <= 1'b1} trong $1$ chu kỳ; lớp bảo vệ \texttt{mem\_req = \textasciitilde{}mem\_ready} ở phía Cache kết hợp với điều kiện \texttt{if (mem\_req \&\& !mem\_ready)} bên trong DRAM bảo đảm không nhận nhầm lệnh mới trong chu kỳ có \texttt{mem\_ready = 1}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\footnotesize}]
+    \draw[draw=black!85, fill=orange!12, rounded corners=3pt, line width=0.85pt]
+        (-1.25, 1.10) rectangle (4.05, 2.20);
+    \node[align=center] at (1.40, 1.65)
+        {\textbf{Điều kiện nhận lệnh}\\[-1pt]\texttt{!busy \&\& mem\_req \&\& !mem\_ready}};
+
+    \draw[draw=black!85, fill=blue!8, rounded corners=3pt, line width=0.85pt]
+        (-1.25, -1.65) rectangle (4.05, 0.25);
+    \node[align=center] at (1.40, -0.70)
+        {\textbf{Thanh ghi chốt}\\[-1pt]\texttt{latched\_we}, \texttt{latched\_line\_idx}\\[-1pt]\texttt{latched\_wdata}};
+
+    \node[anchor=east, font=\ttfamily\scriptsize] at (-2.15, 1.95) {mem\_req};
+    \draw[->, thick] (-2.10, 1.95) -- (-1.25, 1.95);
+    \node[anchor=east, font=\ttfamily\scriptsize] at (-2.15, 1.65) {mem\_ready};
+    \draw[->, thick] (-2.10, 1.65) -- (-1.25, 1.65);
+    \node[anchor=east, font=\ttfamily\scriptsize] at (-2.15, 1.35) {busy};
+    \draw[->, thick] (-2.10, 1.35) -- (-1.25, 1.35);
+
+    \node[anchor=east, font=\ttfamily\scriptsize] at (-2.15, 0.02) {clk};
+    \draw[thick] (-2.10, 0.02) -- (-1.25, 0.02);
+    \draw[thick] (-1.25, 0.10) -- (-1.09, 0.02) -- (-1.25, -0.06);
+
+    \node[anchor=east, font=\ttfamily\scriptsize] at (-2.15, -0.33) {rst\_n};
+    \draw[thick] (-2.10, -0.33) -- (-1.34, -0.33);
+    \draw[thick, fill=white] (-1.295, -0.33) circle (0.045cm);
+
+    \node[anchor=east, font=\ttfamily\scriptsize] at (-2.15, -0.68) {mem\_we};
+    \draw[->, thick] (-2.10, -0.68) -- (-1.25, -0.68);
+    \node[anchor=east, font=\ttfamily\scriptsize] at (-2.15, -1.03) {line\_idx[13:0]};
+    \draw[->, thick] (-2.10, -1.03) -- (-1.25, -1.03);
+    \node[anchor=east, font=\ttfamily\scriptsize] at (-2.15, -1.38) {mem\_wdata[127:0]};
+    \draw[->, thick] (-2.10, -1.38) -- (-1.25, -1.38);
+
+    \draw[->, thick, green!50!black] (1.40, 1.10) -- node[right, font=\scriptsize] {Cho phép chốt} (1.40, 0.25);
+\end{tikzpicture}
+\caption[Khối điều kiện chốt yêu cầu và chống giao dịch ảo trong DRAM]{Khối điều kiện chốt yêu cầu và chống giao dịch ảo trong \texttt{sim/main\_memory\_model.v}}
+\label{fig:dram_latch}
+\end{figure}
+
+\subsection{Bộ đếm độ trễ, thực thi đọc/ghi và phân tích 8 chu kỳ giao dịch}
+Khi \texttt{busy == 1}, bộ đếm \texttt{latency\_counter} tăng thêm $1$ ở mỗi chu kỳ xung nhịp cho tới khi đạt \texttt{LATENCY\_CYCLES = 6}. Tại chu kỳ kế tiếp, mô hình đồng thời hạ \texttt{busy <= 0}, đặt \texttt{latency\_counter <= 0}, phát xung \texttt{mem\_ready <= 1} và thực thi truy xuất mảng nhớ tùy theo \texttt{latched\_we}, như minh họa trên Hình~\ref{fig:dram_counter} và Đoạn mã~\ref{lst:dram_fsm}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\footnotesize},
+    cond/.style={diamond, aspect=2.1, draw=black!85, fill=blue!8, align=center, inner sep=1.5pt, line width=0.8pt},
+    act/.style={rectangle, rounded corners=3pt, draw=black!85, align=center, minimum height=0.72cm, line width=0.8pt}]
+
+    \node[cond] (cnt) at (-0.4, 2.3) {\texttt{latency\_counter < 6?}};
+    \node[act, fill=orange!12, text width=3.2cm] (inc) at (3.6, 2.3)
+        {Tăng bộ đếm\\ \texttt{cnt <= cnt + 1}};
+
+    \node[act, fill=green!12, text width=4.6cm] (done) at (-0.4, 0.55)
+        {\texttt{busy <= 0; cnt <= 0; mem\_ready <= 1}};
+
+    \node[cond] (we) at (-0.4, -1.1) {\texttt{latched\_we == 1?}};
+    \node[act, fill=red!8, text width=3.5cm] (wr) at (-2.7, -2.65)
+        {Ghi Write-Back\\ \texttt{mem\_storage[idx] <= latched\_wdata}};
+    \node[act, fill=green!8, text width=3.5cm] (rd) at (1.9, -2.65)
+        {Đọc Refill\\ \texttt{mem\_rdata <= mem\_storage[idx]}};
+
+    \draw[->, thick, orange!80!black] (cnt.east) -- node[above, font=\scriptsize] {Có} (inc.west);
+    \draw[->, thick, green!50!black] (cnt.south) -- node[right, font=\scriptsize] {Không} (done.north);
+    \draw[->, thick] (done.south) -- (we.north);
+    \draw[->, thick] (we.west) -| node[pos=0.25, above, font=\scriptsize] {Có} (wr.north);
+    \draw[->, thick] (we.east) -| node[pos=0.25, above, font=\scriptsize] {Không} (rd.north);
+\end{tikzpicture}
+\caption[Lưu đồ nhánh đếm độ trễ và thực thi đọc/ghi trong DRAM]{Lưu đồ nhánh đếm độ trễ và thực thi đọc/ghi trong \texttt{sim/main\_memory\_model.v}}
+\label{fig:dram_counter}
+\end{figure}
+
+\begin{lstlisting}[style=verilogstyle, caption={Logic chốt yêu cầu, đếm trễ 6 chu kỳ và truy xuất DRAM trong \texttt{sim/main\_memory\_model.v}}, label={lst:dram_fsm}]
+always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+        latency_counter  <= 4'd0;
+        busy             <= 1'b0;
+        latched_we       <= 1'b0;
+        latched_line_idx <= 14'd0;
+        latched_wdata    <= {`LINE_WIDTH{1'b0}};
+        mem_ready        <= 1'b0;
+        mem_rdata        <= {`LINE_WIDTH{1'b0}};
+    end else begin
+        mem_ready <= 1'b0;
+        if (!busy) begin
+            if (mem_req && !mem_ready) begin
+                busy             <= 1'b1;
+                latency_counter  <= 4'd1;
+                latched_we       <= mem_we;
+                latched_line_idx <= line_idx;
+                latched_wdata    <= mem_wdata;
+            end
+        end else begin
+            if (latency_counter < LATENCY_CYCLES) begin
+                latency_counter <= latency_counter + 1'b1;
+            end else begin
+                busy            <= 1'b0;
+                mem_ready       <= 1'b1;
+                latency_counter <= 4'd0;
+                if (latched_we)
+                    mem_storage[latched_line_idx] <= latched_wdata;
+                else
+                    mem_rdata <= mem_storage[latched_line_idx];
+            end
+        end
+    end
+end
+\end{lstlisting}
+
+Bảng~\ref{tab:dram_8cycles} trình bày diễn biến từng chu kỳ nhìn từ phía mô hình DRAM khi \texttt{LATENCY\_CYCLES = 6}: ở chu kỳ đầu DRAM vẫn rảnh trong khi bộ điều khiển phát \texttt{mem\_req = 1}, chu kỳ thứ hai DRAM chốt lệnh, năm chu kỳ giữa thực hiện đếm trễ từ $1$ đến $6$, và chu kỳ thứ tám DRAM hoàn tất đọc/ghi cùng lúc phát xung \texttt{mem\_ready = 1} để Cache chuyển trạng thái tại cạnh lên kết thúc chu kỳ.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{c c c c X}
+\toprule
+\textbf{CK} & \textbf{\texttt{busy}} & \textbf{\texttt{cnt}} & \textbf{\texttt{ready}} & \textbf{Hoạt động tương ứng} \\
+\midrule
+1 & $0$ & $0$ & $0$ & FSM vào \texttt{WRITE\_BACK}/\texttt{FETCH\_MEM}, phát \texttt{mem\_req = 1}; DRAM rảnh. \\
+2 & $0 \to 1$ & $0 \to 1$ & $0$ & DRAM chốt yêu cầu khi \texttt{mem\_req \&\& !mem\_ready}, gán \texttt{busy <= 1}. \\
+3 & $1$ & $1 \to 2$ & $0$ & Tăng bộ đếm độ trễ do \texttt{latency\_counter < 6}. \\
+4 & $1$ & $2 \to 3$ & $0$ & Tăng bộ đếm độ trễ do \texttt{latency\_counter < 6}. \\
+5 & $1$ & $3 \to 4$ & $0$ & Tăng bộ đếm độ trễ do \texttt{latency\_counter < 6}. \\
+6 & $1$ & $4 \to 5$ & $0$ & Tăng bộ đếm độ trễ do \texttt{latency\_counter < 6}. \\
+7 & $1$ & $5 \to 6$ & $0$ & Bộ đếm độ trễ đạt ngưỡng \texttt{6}. \\
+8 & $1 \to 0$ & $6 \to 0$ & $1$ & DRAM đọc/ghi \texttt{mem\_storage} và bật \texttt{mem\_ready = 1}; Cache hạ \texttt{mem\_req = 0} và chuyển trạng thái tại cạnh lên cuối chu kỳ. \\
+\bottomrule
+\end{tabularx}
+\caption{Diễn biến 8 chu kỳ của một giao dịch DRAM với \texttt{LATENCY\_CYCLES = 6}}
+\label{tab:dram_8cycles}
+\end{table}
+
+\end{document}

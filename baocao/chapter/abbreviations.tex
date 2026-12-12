@@ -1,0 +1,36 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+\phantomsection
+\chapter*{Danh mục các từ viết tắt và ký hiệu}
+\addcontentsline{toc}{chapter}{Danh mục các từ viết tắt và ký hiệu}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Ký hiệu / Viết tắt} & \textbf{Thuật ngữ tiếng Anh} & \textbf{Ý nghĩa trong báo cáo} \\
+\midrule
+AMAT & Average Memory Access Time & Thời gian truy cập bộ nhớ trung bình, tính theo chu kỳ hoặc $\text{ns}$. \\
+CPU & Central Processing Unit & Bộ vi xử lý trung tâm phát yêu cầu đọc/ghi từ $32\text{-bit}$. \\
+DRAM & Dynamic Random Access Memory & Bộ nhớ chính RAM động, có dung lượng $256\,\text{KB}$ trong mô hình mô phỏng. \\
+DUT & Device Under Test & Khối mạch phần cứng đang được kiểm chứng trong testbench. \\
+FIFO & First-In, First-Out & Thuật toán thay thế trục xuất khối được nạp vào sớm nhất. \\
+FSM & Finite State Machine & Máy trạng thái hữu hạn $5$ trạng thái điều khiển Cache. \\
+HDL & Hardware Description Language & Ngôn ngữ mô tả phần cứng, sử dụng chuẩn Verilog IEEE 1364-2005. \\
+LFSR & Linear-Feedback Shift Register & Thanh ghi dịch phản hồi tuyến tính sinh số giả ngẫu nhiên. \\
+LFU & Least Frequently Used & Thuật toán thay thế trục xuất khối có tần suất truy cập thấp nhất. \\
+LRU & Least Recently Used & Thuật toán thay thế trục xuất khối ít được sử dụng gần đây nhất. \\
+MRU & Most Recently Used & Khối vừa được truy cập gần đây nhất trong một Set. \\
+RTL & Register-Transfer Level & Mức thiết kế truyền thanh ghi trong mô tả mạch số. \\
+SRAM & Static Random Access Memory & RAM tĩnh dùng cho các mảng lưu trữ Tag, Data, Valid, Dirty. \\
+VCD & Value Change Dump & Định dạng tệp ghi lại dạng sóng tín hiệu số để xem trên GTKWave. \\
+WA & Write-Allocate & Chính sách nạp dòng từ DRAM vào Cache khi xảy ra Write Miss. \\
+WB & Write-Back & Chính sách chỉ ghi trả dữ liệu bẩn về DRAM khi bị trục xuất. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

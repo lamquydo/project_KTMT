@@ -1,0 +1,221 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+\chapter{Thiết kế Bộ điều khiển Cache}
+\label{chap:controller}
+
+Chương~\ref{chap:controller} trình bày thiết kế bộ điều khiển \texttt{rtl/\allowbreak cache\_controller.v}, đảm nhiệm điều phối luồng dữ liệu, phát tín hiệu ghi vào các mảng SRAM, thực thi chính sách Write-Back kết hợp Write-Allocate \cite{patterson_hennessy_cod, hennessy_patterson_caqa} và bắt tay đồng bộ với bộ nhớ chính DRAM.
+
+\section[Vai trò và giao diện của cache\_controller.v]{Vai trò và đặc tả giao diện của module \texttt{cache\_controller.v}}
+Trong hệ thống bộ nhớ đệm, \texttt{cache\_controller.v} tiếp nhận yêu cầu đọc hoặc ghi từ CPU, đọc cờ \texttt{hit} và \texttt{hit\_way} từ \texttt{cache\_top} cùng các bit trạng thái từ đường dữ liệu để chọn nhánh xử lý. Khi xảy ra Miss, bộ điều khiển tạm dừng CPU bằng cách giữ \texttt{cpu\_ready = 0}, kiểm tra \texttt{victim\_dirty} để quyết định ghi trả dòng nạn nhân bẩn về DRAM, phát lệnh đọc dòng mới, trộn dữ liệu nếu là Write Miss, rồi cập nhật đồng bộ mảng Tag, Data, cờ trạng thái và bit LRU.
+
+Bảng~\ref{tab:ctrl_ports} phân nhóm toàn bộ các cổng giao tiếp vào/ra của module \texttt{cache\_controller.v}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}p{4.6cm} c c X}
+\toprule
+\textbf{Nhóm} & \textbf{Tín hiệu chính} & \textbf{Chiều} & \textbf{Bit} & \textbf{Vai trò điều phối} \\
+\midrule
+Hệ thống & \texttt{clk}, \texttt{rst\_n} & In & $1, 1$ & Xung nhịp đồng bộ cạnh lên và tín hiệu reset bất đồng bộ mức thấp. \\
+CPU & \texttt{cpu\_req}, \texttt{cpu\_we}, \texttt{cpu\_addr}, \texttt{cpu\_wdata}, \texttt{cpu\_ready} & In / Out & $1,1,32,32,1$ & Nhận yêu cầu từ CPU và báo hoàn tất giao dịch qua \texttt{cpu\_ready}. \\
+Datapath & \texttt{hit}, \texttt{hit\_way}, \texttt{valid0/1}, \texttt{dirty0/1}, \texttt{tag0/1}, \texttt{line\_out0/1}, \texttt{victim\_way} & In & $1,1,1,1,21,128,1$ & Đánh giá Hit/Miss, kiểm tra \texttt{victim\_dirty} và lấy thông tin dòng nạn nhân. \\
+DRAM & \texttt{mem\_req}, \texttt{mem\_we}, \texttt{mem\_addr}, \texttt{mem\_wdata}, \texttt{mem\_rdata}, \texttt{mem\_ready} & Out / In & $1,1,32,128,128,1$ & Phát lệnh 128-bit xuống DRAM và nhận \texttt{mem\_rdata}, \texttt{mem\_ready}. \\
+Nội bộ & \texttt{latched\_addr}, \texttt{latched\_wdata}, \texttt{latched\_we}, \texttt{refill\_line}, \texttt{sel\_refill\_data} & Out & $32,32,1,128,1$ & Khóa địa chỉ, cấp dữ liệu nạp và bật đường Refill Bypass. \\
+Ghi SRAM & \texttt{tag\_we0/1}, \texttt{dirty\_we0/1}, \texttt{dirty\_in0/1}, \texttt{line\_we0/1}, \texttt{word\_we0/1} & Out & $1$ / cổng & Phát xung cho phép ghi Tag, cờ Dirty, dòng 128-bit hoặc Word 32-bit. \\
+LRU & \texttt{lru\_update}, \texttt{lru\_access\_way} & Out & $1, 1$ & Yêu cầu lật bit LRU và chỉ định Way vừa được truy cập. \\
+Giám sát & \texttt{fsm\_state} & Out & $3$ & Xuất mã trạng thái hiện tại ra \texttt{cache\_top}. \\
+\bottomrule
+\end{tabularx}
+\caption{Phân nhóm giao diện cổng của module \texttt{rtl/cache\_controller.v}}
+\label{tab:ctrl_ports}
+\end{table}
+
+\section{Thiết kế FSM 5 trạng thái}
+Bộ điều khiển hoạt động theo máy trạng thái hữu hạn 5 trạng thái được mã hóa trên 3 bit trong \texttt{cache\_defines.vh}. Ba mã chưa sử dụng từ \texttt{3'b101} đến \texttt{3'b111} tự hồi phục về \texttt{STATE\_IDLE} qua nhánh \texttt{default}. Ý nghĩa, mã nhị phân và điều kiện chuyển tiếp của từng trạng thái được tổng hợp trong Bảng~\ref{tab:fsm_encoding}, còn lưu đồ chuyển trạng thái minh họa trên Hình~\ref{fig:fsm_diagram}.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l c X X}
+\toprule
+\textbf{Tên trạng thái} & \textbf{Mã 3-bit} & \textbf{Tác vụ chính} & \textbf{Điều kiện chuyển tiếp} \\
+\midrule
+\texttt{STATE\_IDLE} & \texttt{3'b000} & Trạng thái nghỉ; chờ yêu cầu \texttt{cpu\_req = 1} và chốt \texttt{cpu\_addr}, \texttt{cpu\_wdata}, \texttt{cpu\_we}. & Giữ nguyên nếu \texttt{cpu\_req = 0}; sang \texttt{STATE\_COMPARE\_TAG} nếu \texttt{cpu\_req = 1}. \\
+\texttt{STATE\_COMPARE\_TAG} & \texttt{3'b001} & Kiểm tra \texttt{hit} trong $1$ chu kỳ; nếu Hit thì trả CPU và cập nhật SRAM/LRU; nếu Miss thì chốt thông tin Victim. & Về \texttt{STATE\_IDLE} nếu \texttt{hit = 1}; sang \texttt{STATE\_WRITE\_BACK} nếu Miss và \texttt{victim\_dirty = 1}; sang \texttt{STATE\_FETCH\_MEM} nếu Miss và \texttt{victim\_dirty = 0}. \\
+\texttt{STATE\_WRITE\_BACK} & \texttt{3'b010} & Xuất \texttt{mem\_req = \textasciitilde{}mem\_ready}, \texttt{mem\_we = 1} để ghi trả dòng bẩn $128\text{-bit}$ về DRAM. & Giữ nguyên khi \texttt{mem\_ready = 0}; sang \texttt{STATE\_FETCH\_MEM} khi \texttt{mem\_ready = 1}. \\
+\texttt{STATE\_FETCH\_MEM} & \texttt{3'b011} & Xuất \texttt{mem\_req = \textasciitilde{}mem\_ready}, \texttt{mem\_we = 0} để đọc dòng $128\text{-bit}$ mới từ DRAM và chốt vào \texttt{latched\_mem\_rdata}. & Giữ nguyên khi \texttt{mem\_ready = 0}; sang \texttt{STATE\_REFILL\_UPDATE} khi \texttt{mem\_ready = 1}. \\
+\texttt{STATE\_REFILL\_UPDATE} & \texttt{3'b100} & Ghi dòng nạp hoặc \texttt{merged\_line} vào Way nạn nhân, cập nhật Tag/Valid/Dirty/LRU, bật \texttt{cpu\_ready = 1} và Bypass. & Tự động quay về \texttt{STATE\_IDLE} ở chu kỳ kế tiếp. \\
+\bottomrule
+\end{tabularx}
+\caption{Bảng mã hóa và đặc tả hoạt động của 5 trạng thái FSM}
+\label{tab:fsm_encoding}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, scale=0.94, transform shape, node distance=2.1cm,
+    fsmnode/.style={draw=black!85, rounded corners=6pt, align=center, minimum width=3.4cm, minimum height=1.15cm, line width=0.9pt, font=\sffamily\footnotesize}]
+
+    \node[fsmnode, fill=gray!12] (idle) at (0, 3.8) {\textbf{\texttt{STATE\_IDLE}}\\[-1pt]{\scriptsize (\texttt{3'b000}) Chờ CPU}};
+    \node[fsmnode, fill=blue!12] (cmp) at (0, 1.3) {\textbf{\texttt{STATE\_COMPARE\_TAG}}\\[-1pt]{\scriptsize (\texttt{3'b001}) So sánh Tag}};
+    \node[fsmnode, fill=red!12] (wb) at (5.6, 1.3) {\textbf{\texttt{STATE\_WRITE\_BACK}}\\[-1pt]{\scriptsize (\texttt{3'b010}) Ghi trả DRAM}};
+    \node[fsmnode, fill=orange!15] (fetch) at (5.6, -1.6) {\textbf{\texttt{STATE\_FETCH\_MEM}}\\[-1pt]{\scriptsize (\texttt{3'b011}) Đọc từ DRAM}};
+    \node[fsmnode, fill=green!14] (refill) at (0, -1.6) {\textbf{\texttt{STATE\_REFILL\_UPDATE}}\\[-1pt]{\scriptsize (\texttt{3'b100}) Nạp Cache \& Trả CPU}};
+
+    % Reset arc
+    \draw[->, thick] (-2.7, 3.8) -- node[above, font=\scriptsize]{\texttt{!rst\_n}} (idle.west);
+
+    % Self loops
+    \draw[->, thick] (idle.north) .. controls +(0.8, 0.9) and +(-0.8, 0.9) .. node[above, font=\scriptsize]{\texttt{cpu\_req = 0}} (idle.north);
+    \draw[->, thick] (wb.east) .. controls +(1.1, 0.8) and +(1.1, -0.8) .. node[right, font=\scriptsize]{\texttt{!mem\_ready}} (wb.east);
+    \draw[->, thick] (fetch.east) .. controls +(1.1, 0.8) and +(1.1, -0.8) .. node[right, font=\scriptsize]{\texttt{!mem\_ready}} (fetch.east);
+
+    % Main transitions
+    \draw[->, thick, blue!75!black] ($(idle.south)+(-0.45,0)$) -- node[left, font=\scriptsize]{\texttt{cpu\_req = 1}} ($(cmp.north)+(-0.45,0)$);
+    \draw[->, thick, green!50!black] ($(cmp.north)+(0.45,0)$) -- node[right, font=\scriptsize]{\texttt{hit = 1}} ($(idle.south)+(0.45,0)$);
+
+    \draw[->, thick, red!75!black] (cmp.east) -- node[above, font=\scriptsize, align=center]{\texttt{!hit \&\& victim\_dirty}} (wb.west);
+    \draw[->, thick, orange!80!black] (cmp.south east) -- node[sloped, above, font=\scriptsize]{\texttt{!hit \&\& !victim\_dirty}} (fetch.north west);
+
+    \draw[->, thick, red!75!black] (wb.south) -- node[right, font=\scriptsize]{\texttt{mem\_ready = 1}} (fetch.north);
+    \draw[->, thick, orange!80!black] (fetch.west) -- node[above, font=\scriptsize]{\texttt{mem\_ready = 1}} (refill.east);
+    \draw[->, thick, green!50!black] (refill.west) -| (-3.0, 2.55) |- ($(idle.west)+(0,-0.28)$)
+        node[pos=0.18, left, font=\scriptsize, align=right]{Luôn về \texttt{IDLE}\\(sau 1 chu kỳ)};
+\end{tikzpicture}
+\caption{Sơ đồ chuyển trạng thái FSM 5 trạng thái trong \texttt{rtl/cache\_controller.v}}
+\label{fig:fsm_diagram}
+\end{figure}
+
+Mã nguồn \texttt{cache\_controller.v} được chia thành bốn khối chức năng phối hợp. Khối mạch tuần tự \texttt{always @(posedge clk or negedge rst\_n)} cập nhật thanh ghi trạng thái \texttt{state <= next\_state} và giữ $7$ thanh ghi chốt xuyên suốt giao dịch gồm \texttt{latched\_addr}, \texttt{latched\_wdata}, \texttt{latched\_we} cho yêu cầu CPU, \texttt{latched\_victim\_way}, \texttt{latched\_victim\_tag}, \texttt{latched\_victim\_data} cho thông tin nạn nhân khi Miss, và \texttt{latched\_mem\_rdata} lưu khối $128\text{-bit}$ đọc về từ DRAM tại chu kỳ hoàn tất \texttt{FETCH\_MEM}.
+
+Khối tổ hợp tính trạng thái kế tiếp \texttt{next\_state} đánh giá biểu thức \texttt{victim\_dirty = (victim\_way == 1'b0) ? (valid0 \&\& dirty0) : (valid1 \&\& dirty1)}. Việc xét đồng thời cả \texttt{valid} và \texttt{dirty} giúp FSM chỉ chuyển sang \texttt{STATE\_WRITE\_BACK} khi đường nạn nhân đang chứa dữ liệu hợp lệ đã sửa đổi; nếu đường nạn nhân trống hoặc sạch, FSM bỏ qua bước ghi trả để tiết kiệm $8$ chu kỳ truy cập DRAM. Tiếp đến, khối tổ hợp trộn từ \texttt{merged\_line} phục vụ riêng cho chính sách Write-Allocate khi xảy ra Write Miss. Cuối cùng, khối tổ hợp tạo tín hiệu điều khiển đầu ra khởi gán giá trị mặc định ngay đầu khối \texttt{always @(*)} trước khi rẽ nhánh \texttt{case (state)} — đặt \texttt{0} cho toàn bộ tín hiệu điều khiển/bus và \texttt{refill\_line = latched\_mem\_rdata} — để tránh phát sinh mạch chốt ngoài ý muốn khi tổng hợp phần cứng \cite{ieee_verilog_2005}.
+
+\section{Cơ chế xử lý các kịch bản truy cập Cache}
+
+\subsection{Xử lý trường hợp Cache Hit}
+Khi \texttt{hit == 1} tại trạng thái \texttt{STATE\_COMPARE\_TAG}, bộ điều khiển bật ngay \texttt{cpu\_ready = 1}, hoàn tất giao dịch trong $1$ chu kỳ và phát xung \texttt{lru\_update = 1} với \texttt{lru\_access\_way = hit\_way}. Sự khác biệt giữa Read Hit và Write Hit được tóm tắt trong Bảng~\ref{tab:hit_handling}.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Tiêu chí} & \textbf{Read Hit (\texttt{hit == 1, latched\_we == 0})} & \textbf{Write Hit (\texttt{hit == 1, latched\_we == 1})} \\
+\midrule
+Chuyển trạng thái & \texttt{COMPARE\_TAG} $\to$ \texttt{IDLE} trong $1$ chu kỳ. & \texttt{COMPARE\_TAG} $\to$ \texttt{IDLE} trong $1$ chu kỳ. \\
+Thao tác SRAM & Đọc Word $32\text{-bit}$ qua MUX của \texttt{data\_array}, bộ chọn Way và Bypass MUX với \texttt{sel\_refill\_data = 0} ra \texttt{cpu\_rdata} theo Chương~\ref{chap:datapath}. & Bật \texttt{word\_we0/1 = 1} đúng tại Way trúng để ghi đè Word $32\text{-bit}$ mới. \\
+Cờ \texttt{Dirty} & Không tác động, đặt \texttt{dirty\_we = 0} và giữ nguyên trạng thái cũ. & Bật \texttt{dirty\_we = 1, dirty\_in = 1}, đánh dấu dòng đã sửa đổi. \\
+Tương tác DRAM & Không truy cập, giữ \texttt{mem\_req = 0}. & Không ghi về DRAM theo chính sách Write-Back. \\
+Cập nhật LRU & Đường vừa đọc trở thành MRU qua \texttt{lru\_update = 1}. & Đường vừa ghi trở thành MRU qua \texttt{lru\_update = 1}. \\
+\bottomrule
+\end{tabularx}
+\caption{Đối chiếu cơ chế xử lý Read Hit và Write Hit trong \texttt{cache\_controller.v}}
+\label{tab:hit_handling}
+\end{table}
+
+\subsection{Xử lý trường hợp Cache Miss}
+Khi \texttt{hit == 0} tại trạng thái \texttt{STATE\_COMPARE\_TAG}, bộ điều khiển chốt \texttt{victim\_way} cùng Tag và dữ liệu cũ của nạn nhân trước khi chuyển sang pha xử lý DRAM. Địa chỉ gửi xuống bus DRAM ở hai pha được tạo như sau:
+\begin{itemize}
+    \item Tại \texttt{STATE\_WRITE\_BACK}: địa chỉ khối ghi trả ghép từ Tag cũ của nạn nhân với Index hiện tại và xóa $4$ bit thấp về \texttt{0}, theo biểu thức \texttt{mem\_addr = \{latched\_victim\_tag,} \texttt{latched\_addr[10:4],} \texttt{4'b0000\}}, đi kèm dữ liệu $128\text{-bit}$ trên \texttt{latched\_victim\_data}.
+    \item Tại \texttt{STATE\_FETCH\_MEM}: địa chỉ dòng mới cần đọc được căn chỉnh bội $16\text{ Bytes}$ theo địa chỉ yêu cầu của CPU: \texttt{mem\_addr = \{latched\_addr[31:4], 4'b0000\}}.
+\end{itemize}
+
+Sau khi tải khối $128\text{-bit}$ vào \texttt{latched\_mem\_rdata}, bộ điều khiển chuyển sang \texttt{STATE\_REFILL\_UPDATE} để phân biệt xử lý giữa Read Miss và Write Miss như trong Bảng~\ref{tab:miss_handling}.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Tiêu chí} & \textbf{Read Miss (\texttt{latched\_we == 0})} & \textbf{Write Miss (\texttt{latched\_we == 1})} \\
+\midrule
+Nạp khối từ DRAM & Đọc trọn dòng $128\text{-bit}$ gồm $4$ Word vào \texttt{latched\_mem\_rdata}. & Đọc trọn dòng $128\text{-bit}$ gồm $4$ Word vào \texttt{latched\_mem\_rdata}. \\
+Dữ liệu ghi SRAM & Ghi nguyên vẹn \texttt{refill\_line = latched\_mem\_rdata} khi \texttt{line\_we = 1}. & Ghi khối đã trộn \texttt{refill\_line = merged\_line} khi \texttt{line\_we = 1}. \\
+Cờ \texttt{Valid} \& \texttt{Dirty} & Bật \texttt{tag\_we0/1 = 1} để đặt \texttt{Valid = 1}, bật \texttt{dirty\_we0/1 = 1} với \texttt{dirty\_in0/1 = 0} cho dòng sạch. & Bật \texttt{tag\_we0/1 = 1} để đặt \texttt{Valid = 1}, bật \texttt{dirty\_we0/1 = 1} với \texttt{dirty\_in0/1 = 1} cho dòng bẩn. \\
+Phản hồi CPU & Bật \texttt{sel\_refill\_data = 1} đẩy Word mục tiêu ra \texttt{cpu\_rdata}, bật \texttt{cpu\_ready = 1}. & Bật \texttt{cpu\_ready = 1} báo hoàn tất; \texttt{sel\_refill\_data = 1} vẫn bật nhưng CPU không đọc dữ liệu. \\
+Cập nhật LRU & Bật \texttt{lru\_update = 1}, \texttt{lru\_access\_way = latched\_victim\_way}. & Bật \texttt{lru\_update = 1}, \texttt{lru\_access\_way = latched\_victim\_way}. \\
+\bottomrule
+\end{tabularx}
+\caption{Đối chiếu cơ chế xử lý Read Miss và Write Miss tại \texttt{STATE\_REFILL\_UPDATE}}
+\label{tab:miss_handling}
+\end{table}
+
+\section{Thiết kế mạch trộn từ cho chính sách Write-Allocate}
+Trong trường hợp Write Miss, CPU chỉ cung cấp dữ liệu $32\text{-bit}$ qua \texttt{latched\_wdata} cho một Word duy nhất, trong khi kích thước tối thiểu để nạp vào Cache theo khối là $128\text{-bit}$ gồm $4$ Word. Nếu chỉ ghi riêng Word của CPU vào mảng dữ liệu mà không đọc khối nền từ DRAM, $3$ Word lân cận còn lại trong dòng Cache mới sẽ chứa giá trị rác; ngược lại, nếu nạp xong dòng DRAM rồi mới ghi đè Word của CPU ở chu kỳ tiếp theo, tổng độ trễ sẽ kéo dài thêm $1$ chu kỳ.
+
+Do đó, \texttt{cache\_controller.v} tích hợp mạch tổ hợp \texttt{merged\_line} để ghép ngay từ $32\text{-bit}$ \texttt{latched\_wdata} vào đúng lát cắt \texttt{latched\_addr[3:2]} bên trong khối \texttt{latched\_mem\_rdata} ngay trước khi ghi vào SRAM tại \texttt{STATE\_REFILL\_UPDATE}, như minh họa trên Hình~\ref{fig:word_merge} và Đoạn mã~\ref{lst:word_merge}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.92, transform shape]
+    \node[font=\sffamily\bfseries\footnotesize] at (0, 2.55) {\texttt{latched\_mem\_rdata} (128-bit đọc từ DRAM)};
+    \draw[thick, fill=cyan!14] (-4.4, 1.55) rectangle (-2.2, 2.20) node[midway, font=\ttfamily\scriptsize]{W3 [127:96]};
+    \draw[thick, fill=cyan!14] (-2.2, 1.55) rectangle (0.0,  2.20) node[midway, font=\ttfamily\scriptsize]{W2 [95:64]};
+    \draw[thick, fill=cyan!14] (0.0,  1.55) rectangle (2.2,  2.20) node[midway, font=\ttfamily\scriptsize]{W1 [63:32]};
+    \draw[thick, fill=gray!18] (2.2,  1.55) rectangle (4.4,  2.20) node[midway, font=\ttfamily\scriptsize]{W0 [31:0]};
+
+    \node[regbox, minimum width=2.8cm, minimum height=0.65cm, fill=orange!18] (wdata) at (3.3, 0.45)
+        {\texttt{latched\_wdata} (32-bit)};
+    \node[font=\ttfamily\scriptsize, text=blue!80!black, fill=white, inner sep=2pt] at (-1.5, 2.95)
+        {Chọn vị trí theo \texttt{latched\_addr[3:2] = 2'b00}};
+
+    \draw[->, thick, red!75!black] (wdata.south) -- (3.3, -0.35);
+    \draw[->, thick] (-3.3, 1.55) -- (-3.3, -0.35);
+    \draw[->, thick] (-1.1, 1.55) -- (-1.1, -0.35);
+    \draw[->, thick] (1.1,  1.55) -- (1.1,  -0.35);
+
+    \draw[thick, fill=cyan!14] (-4.4, -1.00) rectangle (-2.2, -0.35) node[midway, font=\ttfamily\scriptsize]{W3 (giữ)};
+    \draw[thick, fill=cyan!14] (-2.2, -1.00) rectangle (0.0,  -0.35) node[midway, font=\ttfamily\scriptsize]{W2 (giữ)};
+    \draw[thick, fill=cyan!14] (0.0,  -1.00) rectangle (2.2,  -0.35) node[midway, font=\ttfamily\scriptsize]{W1 (giữ)};
+    \draw[thick, fill=orange!25] (2.2,-1.00) rectangle (4.4, -0.35) node[midway, font=\ttfamily\scriptsize]{\textbf{W0 mới}};
+
+    \node[font=\sffamily\bfseries\footnotesize] at (0, -1.35)
+        {\texttt{merged\_line} $\to$ Nạp vào SRAM và bật \texttt{Dirty = 1}};
+\end{tikzpicture}
+\caption{Minh họa nguyên lý trộn từ \texttt{merged\_line} khi \texttt{latched\_addr[3:2] = 2'b00}}
+\label{fig:word_merge}
+\end{figure}
+
+\begin{lstlisting}[style=verilogstyle, caption={Mạch tổ hợp trộn từ Write-Allocate trong \texttt{rtl/cache\_controller.v}}, label={lst:word_merge}]
+reg [LINE_WIDTH-1:0] merged_line;
+always @(*) begin
+    merged_line = latched_mem_rdata;
+    case (latched_addr[`WORD_SEL_MSB:`WORD_SEL_LSB])
+        2'b00: merged_line[31:0]   = latched_wdata;
+        2'b01: merged_line[63:32]  = latched_wdata;
+        2'b10: merged_line[95:64]  = latched_wdata;
+        2'b11: merged_line[127:96] = latched_wdata;
+        default: ;
+    endcase
+end
+\end{lstlisting}
+
+\section{Phân tích định thời chu kỳ và cơ chế chống giao dịch ảo}
+Với cấu hình mô hình DRAM có \texttt{LATENCY\_CYCLES = 6}, mỗi pha giao dịch \texttt{STATE\_WRITE\_BACK} hoặc \texttt{STATE\_FETCH\_MEM} giữa Cache và DRAM tiêu tốn đúng $8$ chu kỳ xung nhịp. Cụ thể, chu kỳ đầu tiên FSM vào trạng thái và phát tổ hợp \texttt{mem\_req = 1} khi DRAM còn rảnh; chu kỳ thứ hai DRAM lấy mẫu chốt lệnh với \texttt{busy <= 1} và \texttt{latency\_counter <= 1}; năm chu kỳ kế tiếp \texttt{latency\_counter} đếm tăng từ $1$ lên $6$; ở chu kỳ thứ tám, DRAM hoàn tất đọc/ghi và phát xung \texttt{mem\_ready = 1}, giúp FSM chốt chuyển sang trạng thái kế tiếp tại cạnh lên kết thúc chu kỳ đó. Giá trị \texttt{STATE\_IDLE} không tính vào độ trễ phục vụ vì thời gian đáp ứng được đo từ chu kỳ đầu tiên sau khi \texttt{cpu\_req = 1} được lấy mẫu tại \texttt{STATE\_COMPARE\_TAG} tới khi \texttt{cpu\_ready = 1}. Tổng độ trễ quan sát từ phía CPU đối với từng loại giao dịch được tổng hợp trong Bảng~\ref{tab:cycle_timing}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}p{4.3cm} X c}
+\toprule
+\textbf{Loại truy cập} & \textbf{Đường đi FSM} & \textbf{Phân bổ từng giai đoạn} & \textbf{Tổng độ trễ} \\
+\midrule
+\textbf{Read / Write Hit} & \texttt{IDLE $\to$ COMPARE\_TAG $\to$ IDLE} & \texttt{COMPARE\_TAG} ($1$) & \textbf{1 chu kỳ} ($0$ stall) \\
+\textbf{Clean Miss} & \texttt{IDLE $\to$ COMPARE\_TAG $\to$ FETCH\_MEM $\to$ REFILL\_UPDATE $\to$ IDLE} & \texttt{COMPARE\_TAG} ($1$) + \texttt{FETCH\_MEM} ($8$) + \texttt{REFILL\_UPDATE} ($1$) & \textbf{10 chu kỳ} ($9$ stall) \\
+\textbf{Dirty Miss} & \texttt{IDLE $\to$ COMPARE\_TAG $\to$ WRITE\_BACK $\to$ FETCH\_MEM $\to$ REFILL\_UPDATE $\to$ IDLE} & \texttt{COMPARE\_TAG} ($1$) + \texttt{WRITE\_BACK} ($8$) + \texttt{FETCH\_MEM} ($8$) + \texttt{REFILL\_UPDATE} ($1$) & \textbf{18 chu kỳ} ($17$ stall) \\
+\bottomrule
+\end{tabularx}
+\caption{Bảng phân bổ độ trễ chu kỳ CPU theo từng đường đi FSM}
+\label{tab:cycle_timing}
+\end{table}
+
+Ở hai trạng thái giao tiếp DRAM là \texttt{STATE\_WRITE\_BACK} và \texttt{STATE\_FETCH\_MEM}, bộ điều khiển áp dụng phương trình \texttt{mem\_req = \textasciitilde{}mem\_ready} thay vì gán cứng \texttt{mem\_req = 1'b1}. Đây là nửa thứ nhất của cơ chế bắt tay chống giao dịch ảo, phối hợp với nhánh kiểm tra \texttt{!mem\_ready} trình bày ở Chương~\ref{chap:lru_dram}: khi DRAM hoàn tất và bật \texttt{mem\_ready = 1}, tín hiệu tổ hợp \texttt{mem\_req} phía Cache hạ xuống \texttt{0} trước sườn lên xung nhịp kế tiếp để ngăn DRAM khởi động nhầm thêm một chu kỳ truy cập mới. Do \texttt{mem\_ready} là đầu ra thanh ghi đồng bộ của DRAM, mạch \texttt{mem\_req = \textasciitilde{}mem\_ready} không tạo ra vòng lặp tổ hợp.
+
+\end{document}

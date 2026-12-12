@@ -1,0 +1,58 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{preamble}[2026/05/09 Minimal reusable beamer preamble]
+
+% Basic font setup for pdflatex
+\RequirePackage[T5]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage{lmodern}
+
+% Language and typography
+\RequirePackage[vietnamese]{babel}
+\RequirePackage[protrusion=false,expansion=false]{microtype}
+
+% Common content packages
+\RequirePackage{graphicx}
+\RequirePackage{booktabs}
+\RequirePackage{array}
+\RequirePackage{amsmath,amssymb}
+\RequirePackage{tikz-cd}
+\RequirePackage{multicol}
+\RequirePackage{listings}
+\RequirePackage{multirow}
+
+\usetikzlibrary{arrows.meta,calc,positioning,shapes.geometric}
+
+\newcommand{\notecallout}[1]{%
+    \begin{block}{Lưu ý}
+        \scriptsize #1
+    \end{block}
+}
+
+\tikzset{
+    membox/.style={draw=black,thick,fill=blue!10,align=center,font=\sffamily\scriptsize},
+    regbox/.style={draw=black,thick,fill=green!12,align=center,font=\sffamily\scriptsize},
+    logicbox/.style={draw=black,thick,fill=orange!15,align=center,font=\sffamily\scriptsize},
+    muxpill/.style={draw=red!70!black,thick,rounded corners=4pt,fill=red!10,align=center,font=\sffamily\bfseries\scriptsize,inner sep=2.5pt},
+    ctrloval/.style={draw=blue!70!black,thick,rounded corners=10pt,fill=blue!10,text=blue!70!black,align=center,font=\sffamily\bfseries\scriptsize},
+    dataline/.style={-{Stealth[length=4.5pt]},thick,draw=black},
+    ctrlline/.style={-{Stealth[length=4.5pt]},thick,draw=blue!70!black}
+}
+
+\lstdefinestyle{verilogcode}{
+    language=Verilog,
+    basicstyle=\ttfamily\scriptsize,
+    keywordstyle=\color{blue!70!black}\bfseries,
+    commentstyle=\color{green!45!black}\itshape,
+    backgroundcolor=\color{gray!7},
+    frame=single,
+    rulecolor=\color{gray!45},
+    breaklines=true,
+    columns=flexible,
+    keepspaces=true,
+    tabsize=2
+}
+
+\setbeamertemplate{background}{
+    \includegraphics[width=\paperwidth, height=\paperheight]{figures/background/hust-blue-169-content-hust-full.png}
+}
+\setbeamercolor{frametitle}{fg=white}

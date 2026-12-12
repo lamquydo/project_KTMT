@@ -12,3 +12,20 @@ __pycache__/
 Thumbs.db
 .DS_Store
 
+# LaTeX intermediate build artifacts (keep .pdf, .tex, .sty, .bib)
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.lof
+*.lot
+*.out
+*.run.xml
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.nav
+*.snm
+*.vrb
+

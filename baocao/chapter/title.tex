@@ -1,0 +1,61 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+	\begin{titlepage}
+		\thispagestyle{empty}
+		\begin{tikzpicture}[remember picture, overlay]
+			% 1. Vẽ khung ngoài (Đậm)
+			\draw [line width=2pt]
+			($ (current page.north west) + (3cm, -2.0cm) $)
+			rectangle
+			($ (current page.south east) + (-2.0cm, 2.0cm) $);
+
+			% 2. Vẽ khung trong (Mảnh) - cách khung ngoài 1mm
+			\draw [line width=0.5pt]
+			($ (current page.north west) + (3.1cm, -2.1cm) $)
+			rectangle
+			($ (current page.south east) + (-2.1cm, 2.1cm) $);
+		\end{tikzpicture}
+
+		\centering
+		{\bfseries \large ĐẠI HỌC BÁCH KHOA HÀ NỘI \par}
+		{\bfseries \large KHOA TOÁN -- TIN \par}
+
+		\vspace{0.4cm}
+		\rule{5cm}{0.6pt}
+
+		\vspace{0.5cm}
+		\includegraphics[width=0.35\textwidth]{logofami.png}
+
+		\vspace{0.55cm}
+		{\bfseries \Large BÁO CÁO ĐỒ ÁN MÔN HỌC \par}
+		\vspace{0.2cm}
+		{\bfseries \large Học phần: Kiến trúc máy tính \par}
+
+		\vspace{0.35cm}
+		{\bfseries \Large Thiết kế, mô phỏng và đánh giá hiệu năng\\bộ điều khiển Cache 4\,KB 2-Way Set-Associative\\bằng ngôn ngữ Verilog \par}
+
+		\vspace{0.35cm}
+		{\bfseries \large Nhóm 3 -- Mã lớp: 174382 \par}
+
+		\vspace{0.35cm}
+		\begin{flushleft}
+			\hspace{2cm}
+			{\large
+				\renewcommand{\arraystretch}{1.2}
+				\begin{tabular}{l l}
+					\textbf{Giảng viên hướng dẫn:} & \textbf{PGS.TS. Nguyễn Đình Hân}\\
+					\addlinespace[4pt]
+					\textbf{Sinh viên thực hiện}  & \textbf{MSSV} \\
+					Lâm Quý Đô        & 202418868 \\
+					Nguyễn Thiện Nhân & 202418956 \\
+					Ngô Trường Phúc   & 202418964 \\
+					Hoàng Vũ Tùng     & 202419012 \\
+				\end{tabular}
+				\par}
+		\end{flushleft}
+
+		\vfill
+		{\bfseries \large Hà Nội, tháng 12 năm 2026 \par}
+		\vspace{0.5cm}
+	\end{titlepage}
+\end{document}

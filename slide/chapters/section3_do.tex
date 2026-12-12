@@ -1,0 +1,551 @@
+\section{III. Thuật toán LRU và mô hình DRAM}
+
+\subsection{3.1 Thuật toán thay thế LRU}
+\begin{frame}{3.1 Thuật toán thay thế LRU}
+\begin{columns}[T,onlytextwidth]
+  \column{0.6\textwidth}
+  \small
+  \begin{block}{Bài toán tổng quát}
+    \begin{itemize}
+      \item Mỗi Set chứa số Way hữu hạn; khi Cache Miss và Set đầy, phải chọn một Line thay thế.
+      \item Temporal Locality: ưu tiên giữ Line có khả năng sớm được truy cập lại.
+    \end{itemize}
+  \end{block}
+  \begin{block}{Một số thuật toán thay thế}
+    \begin{itemize}
+      \item \textbf{FIFO}: thay Line được nạp sớm nhất.
+      \item \textbf{Random}: chọn ngẫu nhiên, không xét lịch sử.
+      \item \textbf{LRU}: thay Line lâu chưa dùng; chi phí tăng theo số Way.
+  
+    \end{itemize}
+  \end{block}
+  \column{0.4\textwidth}
+  \vspace{1cm}
+  \centering
+  \begin{tikzpicture}[>=stealth,every node/.style={font=\scriptsize}]
+    \node[draw,rounded corners,fill=blue!10,align=center,minimum width=4.2cm,minimum height=0.75cm] (hit) at (0,2.0) {Hit tại Way 0};
+    \node[draw,rounded corners,fill=green!12,align=center,minimum width=1.9cm,minimum height=1cm] (wayzero) at (-1.1,0.55) {Way 0\\MRU};
+    \node[draw,rounded corners,fill=orange!15,align=center,minimum width=1.9cm,minimum height=1cm] (wayone) at (1.1,0.55) {Way 1\\LRU};
+    \draw[->,thick] (hit.south) -- (wayzero.north);
+    \node[draw,rounded corners,fill=red!10,align=center,minimum width=4.2cm,minimum height=0.75cm] (miss) at (0,-1.0) {Set đầy, Miss: thay Way 1};
+    \draw[->,thick,red!70!black] (wayone.south) -- (miss.north);
+  \end{tikzpicture}
+\end{columns}
+\end{frame}
+
+% ==============================================================================
+% Tổng quan đặc điểm và quy ước LRU
+% ==============================================================================
+\begin{frame}{3.1 Thuật toán thay thế LRU}
+	\begin{columns}[c,onlytextwidth]
+		\column{0.56\textwidth}
+		\begin{block}{Sơ đồ khối module \texttt{lru\_logic} (2-Way)}
+			\centering
+			\vspace{0.2em}
+			\resizebox{0.96\linewidth}{!}{%
+				\begin{tikzpicture}[>=stealth, every node/.style={font=\footnotesize},
+					moduleblock/.style={draw=black!85, rounded corners=3pt, align=center, minimum width=4.1cm, line width=0.85pt}]
+					
+					% Khung bao ranh giới module
+					\draw[dashed, draw=black!50, rounded corners=4pt, line width=0.8pt, fill=gray!3]
+					(-1.90,-2.20) rectangle (2.60,2.55);
+					
+					% 3 khối chức năng chính
+					\node[moduleblock, fill=blue!10, minimum height=1.45cm, font=\small] (seq) at (0.35,1.65)
+					{\textbf{Logic cập nhật trạng thái}};
+					\node[moduleblock, fill=green!10, minimum height=0.95cm, font=\small] (mem) at (0.35,0.0)
+					{\textbf{Mảng thanh ghi LRU}\\ \footnotesize ($128 \times 1\text{-bit}$)};
+					\node[moduleblock, fill=orange!12, minimum height=1.00cm, font=\small] (comb) at (0.35,-1.55)
+					{\textbf{Logic chọn Victim Way}};
+					
+					% Các tín hiệu ngõ vào bên trái (đồng bộ 100% với code Verilog)
+					\node[anchor=east] (clk)  at (-2.35,2.18) {\texttt{clk}};
+					\node[anchor=east] (rst)  at (-2.35,1.90) {\texttt{rst\_n}};
+					\node[anchor=east] (en)   at (-2.35,1.62) {\texttt{lru\_update}};
+					\node[anchor=east] (acc)  at (-2.35,1.34) {\texttt{access\_way}};
+					\node[anchor=east] (idx)  at (-2.35,0.0)  {\texttt{index[6:0]}};
+					\node[anchor=east] (val0) at (-2.35,-1.32) {\texttt{valid0}};
+					\node[anchor=east] (val1) at (-2.35,-1.78) {\texttt{valid1}};
+					
+					% Tín hiệu ngõ ra bên phải
+					\node[anchor=west] (vic)  at (3.00,-1.55) {\texttt{victim\_way}};
+					
+					% Đường nối vào khối tuần tự
+					\draw[thick] (-2.30,2.18) -- (-1.70,2.18);
+					\draw[thick] (-1.70,2.26) -- (-1.54,2.18) -- (-1.70,2.10);
+					\draw[thick] (-2.30,1.90) -- (-1.78,1.90);
+					\draw[thick, fill=white] (-1.74,1.90) circle (0.04cm);
+					\draw[->, thick] (-2.30,1.62) -- (-1.70,1.62);
+					\draw[->, thick] (-2.30,1.34) -- (-1.70,1.34);
+					
+					% Bus index[6:0] (gạch chéo 7-bit và điểm rẽ nhánh)
+					\draw[->, thick] (-2.30,0.0) -- (-1.70,0.0);
+					\draw[thick] (-2.12,-0.08) -- (-2.02,0.08) node[above, font=\tiny, inner sep=1pt] {$7$};
+					\fill (-1.95,0.0) circle (1.5pt);
+					\draw[->, thick] (-1.95,0.0) |- (-1.70,1.08);
+					
+					% Đường nối vào khối tổ hợp
+					\draw[->, thick] (-2.30,-1.32) -- (-1.70,-1.32);
+					\draw[->, thick] (-2.30,-1.78) -- (-1.70,-1.78);
+					
+					% Liên kết nội bộ & ngõ ra
+					\draw[->, thick] (seq.south) -- (mem.north);
+					\draw[->, thick] (mem.south) -- (comb.north)
+					node[midway, right, font=\footnotesize] {\texttt{lru\_bit}};
+					\draw[->, thick] (comb.east) -- (2.95,-1.55);
+				\end{tikzpicture}%
+			}
+		\end{block}
+		
+		\column{0.42\textwidth}
+		\footnotesize
+		\begin{block}{Ý nghĩa các tín hiệu trong \texttt{lru\_logic}}
+			\begin{itemize}
+				\item \texttt{lru\_update}: Cho phép cập nhật bit LRU khi bằng 1 (lúc Hit hoặc Refill).
+				\item \texttt{access\_way}: Chỉ định Way vừa truy cập (0: Way 0; 1: Way 1)
+				\item \texttt{valid0}, \texttt{valid1}: Trạng thái hợp lệ của từng Way (0: trống; 1: có dữ liệu)
+				\item \texttt{lru\_bit}: Bit trạng thái của Set (0: Way 0 là LRU; 1: Way 1 là LRU)
+				\item \texttt{victim\_way}: Way bị chọn thay thế khi Miss (0: Way 0; 1: Way 1)
+			\end{itemize}
+		\end{block}
+	\end{columns}
+\end{frame}
+
+
+% ==============================================================================
+% ==============================================================================
+% SLIDE 2: Mach tuan tu cap nhat bo nho LRU
+% ==============================================================================
+\begin{frame}[fragile]{3.1 Thuật toán thay thế LRU}
+	\begin{columns}[c,onlytextwidth]
+		\column{0.55\textwidth}
+		\begin{block}{Lưu đồ thuật toán cập nhật trạng thái LRU}
+			\centering
+			\vspace{0.2em}
+			\resizebox{0.98\linewidth}{!}{%
+				\begin{tikzpicture}[>=stealth, every node/.style={font=\scriptsize},
+					cond/.style={diamond, aspect=2.0, draw=black!80, fill=blue!10, align=center, inner sep=1.2pt, line width=0.8pt},
+					act/.style={rectangle, rounded corners=3pt, draw=black!80, align=center, minimum height=0.72cm, line width=0.8pt}]
+					
+					% Các nút điều kiện kiểm tra (tăng khoảng cách dọc cho thoáng nhãn)
+					\node[cond] (rst) at (0, 1.90) {\texttt{rst\_n = 0?}};
+					\node[cond] (upd) at (0, 0.25) {\texttt{lru\_update = 1?}};
+					
+					% Các khối thực thi thuật toán (mở rộng bề ngang để không gãy dòng code)
+					\node[act, fill=red!10, text width=2.65cm] (do_rst) at (3.25, 1.90)
+					{Reset bất đồng bộ\\[-1pt]\texttt{lru\_mem[0:127] <= 0}};
+					\node[act, fill=gray!12, text width=2.65cm] (hold) at (3.25, 0.25)
+					{Giữ nguyên\\[-1pt]trạng thái cũ};
+					\node[act, fill=green!12, text width=4.35cm] (do_upd) at (0, -1.45)
+					{\textbf{Cập nhật tại \texttt{clk} $\uparrow$:}\\[1pt]\texttt{lru\_mem[index] <= \textasciitilde{}access\_way}};
+					
+					% Các nhánh luồng điều khiển (đẩy nhãn ra xa cạnh khối)
+					\draw[->, thick, red!75!black] (rst.east) -- node[above, yshift=1pt, font=\scriptsize] {Có} (do_rst.west);
+					\draw[->, thick] (rst.south) -- node[right, xshift=1pt, font=\scriptsize] {Không} (upd.north);
+					\draw[->, thick] (upd.east) -- node[above, yshift=1pt, font=\scriptsize] {Không} (hold.west);
+					\draw[->, thick, green!50!black] (upd.south) -- node[right, xshift=1pt, font=\scriptsize] {Có} (do_upd.north);
+				\end{tikzpicture}%
+			}
+			\par\vspace{0.25em}
+			{\scriptsize Đánh dấu Way còn lại là ít dùng gần đây nhất khi Hit hoặc nạp xong Refill.}
+		\end{block}
+		
+		\column{0.42\textwidth}
+		\centering
+		\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{figures/anhcuado/machtuantu.png}
+		\par\vspace{0.3em}
+		{\scriptsize Mã nguồn Verilog mô tả mạch tuần tự LRU}
+	\end{columns}
+\end{frame}
+% ==============================================================================
+% SLIDE 3: Mach to hop chon victim_way
+% ==============================================================================
+\begin{frame}[fragile]{3.1 Thuật toán thay thế LRU}
+	\begin{columns}[T,onlytextwidth]
+		\column{0.49\textwidth}
+		\begin{block}{Mạch tổ hợp chọn Way nạn nhân}
+			\centering
+			\vspace{0.25em}
+			\begin{tikzpicture}[>=stealth, every node/.style={font=\footnotesize},
+				check/.style={draw=black!80, rounded corners=3pt, align=center, fill=blue!10,
+					minimum width=2.05cm, minimum height=0.72cm, line width=0.8pt},
+				result/.style={draw=black!80, rounded corners=3pt, align=center, fill=green!12,
+					minimum width=2.05cm, minimum height=0.72cm, line width=0.8pt}]
+				
+				% Cột trái: Kiểm tra điều kiện Way trống
+				\node[check] (checkzero) at (0, 1.45) {Way 0 trống?};
+				\node[check] (checkone)  at (0, 0)    {Way 1 trống?};
+				
+				% Cột phải: Kết quả chọn Way nạn nhân
+				\node[result] (zero) at (2.75, 1.45) {Chọn Way 0};
+				\node[result] (one)  at (2.75, 0)    {Chọn Way 1};
+				\node[result, fill=orange!15] (lru) at (2.75, -1.45) {Chọn \texttt{lru\_bit}};
+				
+				% Tín hiệu ngõ vào bit LRU
+				\node[font=\scriptsize] (lruinput) at (2.75, -2.35) {\texttt{lru\_bit}};
+				
+				% Các nhánh luồng quyết định
+				\draw[->, thick, green!50!black] (checkzero.east) -- node[above, font=\scriptsize] {Có} (zero.west);
+				\draw[->, thick] (checkzero.south) -- node[right, font=\scriptsize] {Không} (checkone.north);
+				\draw[->, thick, green!50!black] (checkone.east) -- node[above, font=\scriptsize] {Có} (one.west);
+				\draw[->, thick, orange!80!black] (checkone.south) |- node[pos=0.75, above, font=\scriptsize] {Không} (lru.west);
+				\draw[->, thick, orange!80!black] (lruinput.north) -- (lru.south);
+			\end{tikzpicture}
+			\par\vspace{0.3em}
+			{\scriptsize Ưu tiên Way trống; chỉ khi cả hai Way hợp lệ mới áp dụng LRU.}
+		\end{block}
+		
+		\column{0.48\textwidth}
+		\centering
+		\vspace{0.25em}
+		\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{figures/anhcuado/machtohop.png}
+		\par\vspace{0.25em}
+		{\small Mã Verilog chọn Way nạn nhân}
+	\end{columns}
+\end{frame}
+% ==============================================================================
+% SLIDE 5 (3.1): Phoi hop LRU voi FSM & Kich ban kiem chung Set 0, Set 10
+ \begin{frame}{3.1 Thuật toán thay thế LRU}
+	\begin{columns}[T,onlytextwidth]
+		\column{0.53\textwidth}
+		\begin{block}{Sơ đồ phối hợp \texttt{cache\_controller} \& \texttt{lru\_logic}}
+			\centering
+			\vspace{0.25em}
+			\begin{tikzpicture}[>=stealth, every node/.style={font=\scriptsize}]
+				% Khung bao module cache_controller (FSM)
+				\draw[dashed, draw=black!55, rounded corners=4pt, line width=0.8pt, fill=gray!3]
+				(-2.70,0.78) rectangle (2.80,2.45);
+				\node[font=\footnotesize] at (0.05,2.20) {\textbf{\texttt{cache\_controller} (FSM)}};
+				
+				% 2 trạng thái liên quan trong FSM
+				\node[draw=black!80, fill=blue!10, rounded corners=3pt, align=center,
+				minimum width=2.4cm, minimum height=0.92cm, line width=0.8pt]
+				(cmp) at (-1.35,1.42) {\textbf{\texttt{COMPARE\_TAG}}\\[-1pt]\tiny Kiểm tra Hit / Miss};
+				
+				\node[draw=black!80, fill=orange!12, rounded corners=3pt, align=center,
+				minimum width=2.4cm, minimum height=0.92cm, line width=0.8pt]
+				(ref) at (1.45,1.42) {\textbf{\texttt{REFILL\_UPDATE}}\\[-1pt]\tiny Hoàn tất nạp Line};
+				
+				% Khối lru_logic phía dưới
+				\node[draw=black!80, fill=green!10, rounded corners=3pt, align=center,
+				minimum width=5.2cm, minimum height=0.98cm, line width=0.9pt]
+				(lru) at (0.05,-1.48) {\textbf{\texttt{lru\_logic} ($128 \times 1\text{-bit}$)}\\[-1pt]\tiny Cập nhật bit LRU \& Chọn nạn nhân};
+				
+				% 1. Luồng Miss (COMPARE_TAG <- lru_logic)
+				\draw[->, thick, red!75!black] (-2.35,-0.99) -- (-2.35,0.96);
+				\node[anchor=west, align=left, font=\tiny] at (-2.30,-0.02)
+				{\textbf{\textcolor{red!75!black}{Miss:}}\\[-1pt]\texttt{victim\_way}\\[-1pt](chốt \texttt{latched})};
+				
+				% 2. Luồng Hit (COMPARE_TAG -> lru_logic)
+				\draw[->, thick, blue!75!black] (-0.65,0.96) -- (-0.65,-0.99);
+				\node[anchor=west, align=left, font=\tiny] at (-0.60,-0.02)
+				{\textbf{\textcolor{blue!75!black}{Hit:}}\\[-1pt]\texttt{lru\_update=1}\\[-1pt]\texttt{hit\_way}};
+				
+				% 3. Luồng Refill (REFILL_UPDATE -> lru_logic)
+				\draw[->, thick, green!45!black] (1.05,0.96) -- (1.05,-0.99);
+				\node[anchor=west, align=left, font=\tiny] at (1.10,-0.02)
+				{\textbf{\textcolor{green!45!black}{Refill:}}\\[-1pt]\texttt{lru\_update=1}\\[-1pt]\texttt{latched\_victim\_way}};
+			\end{tikzpicture}
+			\par\vspace{0.25em}
+			{\scriptsize Chốt \texttt{victim\_way} ngay khi Miss; cập nhật bit LRU khi Hit hoặc nạp xong Refill.}
+		\end{block}
+		
+		\column{0.45\textwidth}
+		\centering
+		{\tiny\textbf{1. Chốt \texttt{victim\_way} khi Miss (\texttt{COMPARE\_TAG})}}\par\vspace{0.15em}
+		\includegraphics[width=\linewidth,height=0.17\textheight,keepaspectratio]{figures/anhcuado/compare_tag.png}\par\vspace{0.35em}
+		{\tiny\textbf{2. Cập nhật LRU khi Hit (\texttt{COMPARE\_TAG})}}\par\vspace{0.15em}
+		\includegraphics[width=\linewidth,height=0.17\textheight,keepaspectratio]{figures/anhcuado/hit.png}\par\vspace{0.35em}
+		{\tiny\textbf{3. Cập nhật LRU khi Refill (\texttt{REFILL\_UPDATE})}}\par\vspace{0.15em}
+		\includegraphics[width=\linewidth,height=0.17\textheight,keepaspectratio]{figures/anhcuado/refill.png}\par\vspace{0.25em}
+
+	\end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 1 (3.2): Tong quan & Y nghia cua Mo hinh DRAM
+% ==============================================================================
+\subsection{3.2 Mô hình bộ nhớ chính DRAM}
+\begin{frame}{3.2 Mô hình bộ nhớ chính DRAM}
+\begin{columns}[T,onlytextwidth]
+  \column{0.56\textwidth}
+  \small
+  \begin{block}{Ý nghĩa của mô hình DRAM}
+    \begin{itemize}
+      \item Giả lập bộ nhớ chính để kiểm thử các kịch bản Miss và Write-Back.
+      \item Tạo độ trễ $6\text{ chu kỳ}$ nhằm xác thực giao thức bắt tay.
+      \item Tách biệt logic Cache Controller khỏi mạch điều khiển vật lý.
+      \item Nạp sẵn dữ liệu mẫu gắn địa chỉ giúp đối chiếu và debug tự động.
+    \end{itemize}
+  \end{block}
+  \par\vspace{0.1em}
+  {\footnotesize\textit{Giới hạn:} Mô hình hành vi chỉ dùng để mô phỏng (non-synthesizable), cố định $6\text{ chu kỳ}$, không mô phỏng refresh/row-buffer.}
+
+  \column{0.42\textwidth}
+  \vspace{0.45cm}
+  \centering
+  \begin{tikzpicture}[>=stealth,every node/.style={font=\scriptsize}]
+    \node[draw,rounded corners,fill=blue!10,align=center,minimum width=4.3cm,minimum height=0.8cm] (cpu) at (0,2.2) {\textbf{CPU / Testbench}\\(\texttt{tb\_cache\_top})};
+    \node[draw,rounded corners,fill=green!12,align=center,minimum width=4.3cm,minimum height=0.85cm] (cache) at (0,0.45) {\textbf{4KB 2-Way Cache (SRAM)}\\(\texttt{cache\_top})};
+    \node[draw=orange!80!black,very thick,rounded corners,fill=orange!15,align=center,minimum width=4.3cm,minimum height=0.95cm] (dram) at (0,-1.4) {\textbf{Mô hình DRAM 256 KB}\\(\texttt{main\_memory\_model})};
+
+   \draw[<->,thick] (cpu.south) -- (cache.north);
+   \draw[<->,thick,orange!80!black] (cache.south) -- (dram.north);
+  \end{tikzpicture}
+  \par\vspace{0.35em}
+  {\scriptsize Vị trí khối DRAM trong hệ thống}
+\end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 2 (3.2): Thong so, Giao dien cong & Giai ma dia chi
+% ==============================================================================
+\begin{frame}{3.2 Mô hình bộ nhớ chính DRAM}
+	\begin{columns}[c,onlytextwidth]
+		\column{0.48\textwidth}
+		\footnotesize
+		\begin{block}{Thông số kiến trúc mô hình}
+			\begin{itemize}
+				\item Dung lượng: $256\,\text{KB}$ ($16,384\text{ dòng} \times 16\text{ Bytes}$).
+				\item Độ rộng bus: $128\text{-bit}$ ($1\text{ Cache Line}$).
+				\item Độ trễ cố định: $\texttt{LATENCY\_CYCLES} = 6\text{ chu kỳ}$.
+				\item Dữ liệu mẫu: khởi tạo dạng $\texttt{32'h1000\_0000 | Addr}$.
+			\end{itemize}
+		\end{block}
+		
+		\begin{block}{Giải mã địa chỉ dòng (\texttt{mem\_addr[31:0]})}
+			\centering
+			\vspace{0.2em}
+			\resizebox{0.98\linewidth}{!}{%
+				\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+					\node[draw=black!80, fill=gray!10, minimum width=1.65cm, minimum height=0.68cm, align=center, line width=0.8pt]
+					(hi) at (-1.92, 0) {Không dùng\\[-1pt]\texttt{[31:18]}};
+					\node[draw=black!80, fill=blue!8, minimum width=2.45cm, minimum height=0.68cm, align=center, line width=0.8pt]
+					(idx) at (0.13, 0) {\texttt{line\_idx} ($14\text{b}$)\\[-1pt]\texttt{[17:4]}};
+					\node[draw=black!80, fill=gray!10, minimum width=1.45cm, minimum height=0.68cm, align=center, line width=0.8pt]
+					(off) at (2.08, 0) {Offset\\[-1pt]\texttt{[3:0]}};
+				\end{tikzpicture}%
+			}
+		
+		\end{block}
+		
+		\column{0.50\textwidth}
+		\begin{block}{Sơ đồ khối giao tiếp (\texttt{main\_memory\_model})}
+			\centering
+			\vspace{0.25em}
+			\resizebox{0.98\linewidth}{!}{%
+				\begin{tikzpicture}[>=stealth, every node/.style={font=\small}]
+					% Khối module chuẩn IEEE (bỏ thông tin lặp bên trong)
+					\draw[draw=black!85, fill=blue!8, rounded corners=2pt, line width=0.9pt]
+					(-1.25,-1.90) rectangle (1.25,1.90);
+					\node[align=center] at (0, 0)
+					{\texttt{main\_memory}\\[-1pt]\texttt{\_model}};
+					
+					% Các tín hiệu ngõ vào bên trái (giãn cách đều, dây dài dễ quan sát)
+					% 1. clk: ký hiệu cạnh lên xung nhịp chuẩn IEEE
+					\node[anchor=east] at (-2.30, 1.55) {\texttt{clk}};
+					\draw[thick] (-2.25, 1.55) -- (-1.25, 1.55);
+					\draw[thick] (-1.25, 1.65) -- (-1.07, 1.55) -- (-1.25, 1.45);
+					
+					% 2. rst_n: ký hiệu vòng tròn đảo tích cực mức thấp
+					\node[anchor=east] at (-2.30, 0.93) {\texttt{rst\_n}};
+					\draw[thick] (-2.25, 0.93) -- (-1.34, 0.93);
+					\draw[thick, fill=white] (-1.295, 0.93) circle (0.045cm);
+					
+					% 3. mem_req (1-bit)
+					\node[anchor=east] at (-2.30, 0.31) {\texttt{mem\_req}};
+					\draw[->, thick] (-2.25, 0.31) -- (-1.25, 0.31);
+					
+					% 4. mem_we (1-bit)
+					\node[anchor=east] at (-2.30, -0.31) {\texttt{mem\_we}};
+					\draw[->, thick] (-2.25, -0.31) -- (-1.25, -0.31);
+					
+					% 5. mem_addr[31:0] (bus 32-bit)
+					\node[anchor=east] at (-2.30, -0.93) {\texttt{mem\_addr[31:0]}};
+					\draw[->, thick] (-2.25, -0.93) -- (-1.25, -0.93);
+					\draw[thick] (-1.82, -1.02) -- (-1.70, -0.84) node[above, font=\scriptsize, inner sep=1pt] {$32$};
+					
+					% 6. mem_wdata[127:0] (bus 128-bit)
+					\node[anchor=east] at (-2.30, -1.55) {\texttt{mem\_wdata[127:0]}};
+					\draw[->, thick] (-2.25, -1.55) -- (-1.25, -1.55);
+					\draw[thick] (-1.82, -1.64) -- (-1.70, -1.46) node[above, font=\scriptsize, inner sep=1pt] {$128$};
+					
+					% Các tín hiệu ngõ ra bên phải
+					% 1. mem_rdata[127:0] (bus 128-bit)
+					\draw[->, thick] (1.25, 0.62) -- (2.25, 0.62);
+					\draw[thick] (1.68, 0.53) -- (1.80, 0.71) node[above, font=\scriptsize, inner sep=1pt] {$128$};
+					\node[anchor=west] at (2.30, 0.62) {\texttt{mem\_rdata[127:0]}};
+					
+					% 2. mem_ready (1-bit)
+					\draw[->, thick] (1.25, -0.62) -- (2.25, -0.62);
+					\node[anchor=west] at (2.30, -0.62) {\texttt{mem\_ready}};
+				\end{tikzpicture}%
+			}
+			\par\vspace{0.25em}
+			{\scriptsize \texttt{mem\_we = 0}: Đọc dòng (Refill) $\mid$ \texttt{mem\_we = 1}: Ghi dòng (Write-Back).}
+		\end{block}
+	\end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 3 (3.2): Cau truc noi bo & Khoi tao du lieu mau (initial)
+% ==============================================================================
+\begin{frame}{3.2 Mô hình bộ nhớ chính DRAM}
+	\begin{columns}[c,onlytextwidth]
+		\column{0.52\textwidth}
+		\begin{block}{1. Mảng lưu trữ}
+			\centering
+			\vspace{0.25em}
+			\resizebox{0.98\linewidth}{!}{%
+				\begin{tikzpicture}[>=stealth, every node/.style={font=\scriptsize}]
+					% Giải mã địa chỉ
+					\node[draw=black!85, fill=blue!8, rounded corners=3pt, minimum width=4.4cm, minimum height=0.68cm, align=center, line width=0.85pt]
+					(addr) at (0, 2.05) {Giải mã chỉ số dòng: \texttt{line\_idx = mem\_addr[17:4]}};
+					
+					% Mảng lưu trữ chính
+					\node[draw=black!85, fill=green!10, rounded corners=3pt, minimum width=4.8cm, minimum height=1.05cm, align=center, line width=0.85pt]
+					(arr) at (0, 0.55) {\texttt{mem\_storage[0:16383]}\\[-1pt]$16,384\text{ dòng} \times 128\text{-bit} = 256\,\text{KB}$};
+					
+					\draw[->, thick] (addr.south) -- node[right, font=\tiny] {$14\text{ bit}$ địa chỉ} (arr.north);
+					
+					% Phóng to cấu trúc 1 dòng 128-bit
+					\draw[dashed, draw=black!50] (-2.40, 0.025) -- (-2.60, -0.78);
+					\draw[dashed, draw=black!50] (2.40, 0.025) -- (2.60, -0.78);
+					
+					\node[draw=black!80, fill=green!8, minimum width=1.3cm, minimum height=0.72cm, align=center, font=\tiny, line width=0.8pt]
+					(w3) at (-1.95, -1.15) {\texttt{W3 [127:96]}\\[-1pt]\texttt{Base + 12}};
+					\node[draw=black!80, fill=green!8, minimum width=1.3cm, minimum height=0.72cm, align=center, font=\tiny, line width=0.8pt]
+					(w2) at (-0.65, -1.15) {\texttt{W2 [95:64]}\\[-1pt]\texttt{Base + 8}};
+					\node[draw=black!80, fill=green!8, minimum width=1.3cm, minimum height=0.72cm, align=center, font=\tiny, line width=0.8pt]
+					(w1) at (0.65, -1.15) {\texttt{W1 [63:32]}\\[-1pt]\texttt{Base + 4}};
+					\node[draw=black!80, fill=green!8, minimum width=1.3cm, minimum height=0.72cm, align=center, font=\tiny, line width=0.8pt]
+					(w0) at (1.95, -1.15) {\texttt{W0 [31:0]}\\[-1pt]\texttt{Base + 0}};
+					
+					\node[font=\tiny, text=black!80] at (0, -1.80)
+					{Mỗi Word khởi tạo tại $t = 0$: \texttt{32'h1000\_0000 | Addr} (\texttt{Base = i * 16})};
+				\end{tikzpicture}%
+			}
+			\par\vspace{0.25em}
+			{\scriptsize Nạp sẵn dữ liệu gắn địa chỉ lúc $t = 0$ giúp đối chiếu nhanh trên dạng sóng.}
+		\end{block}
+		
+		\column{0.46\textwidth}
+		\centering
+		 \includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{figures/anhcuado/initial.png}
+	
+		\par\vspace{0.25em}
+		{\scriptsize Mã Verilog khởi tạo mảng nhớ trong \texttt{main\_memory\_model.v}}
+	\end{columns}
+\end{frame}
+
+\begin{frame}{3.2 Mô hình bộ nhớ chính DRAM}
+	\begin{columns}[c,onlytextwidth]
+		\column{0.52\textwidth}
+		\begin{block}{2. Khối xác định yêu cầu}
+			\centering
+			\vspace{0.2em}
+			\resizebox{0.96\linewidth}{!}{%
+				\begin{tikzpicture}[>=stealth, every node/.style={font=\scriptsize}]
+					% 1. Khối điều kiện nhận lệnh (nới rộng bề ngang tránh tràn chữ)
+					\draw[draw=black!85, fill=orange!12, rounded corners=3pt, line width=0.85pt]
+					(-1.25, 1.05) rectangle (3.55, 2.05);
+					\node[align=center] at (1.15, 1.55)
+					{\textbf{Điều kiện nhận lệnh}\\[-1pt]\texttt{!busy \&\& mem\_req \&\& !mem\_ready}};
+					
+					% 2. Khối thanh ghi chốt (nới rộng bề ngang tránh tràn chữ)
+					\draw[draw=black!85, fill=blue!8, rounded corners=3pt, line width=0.85pt]
+					(-1.25, -1.55) rectangle (3.55, 0.25);
+					\node[align=center] at (1.15, -0.65)
+					{\textbf{Thanh ghi chốt}\\[-1pt]\texttt{latched\_we}, \texttt{latched\_line\_idx}\\[-1pt]\texttt{latched\_wdata}};
+					
+					% Tín hiệu vào điều kiện (3 đường)
+					\node[anchor=east] at (-1.95, 1.85) {\texttt{mem\_req}};
+					\draw[->, thick] (-1.90, 1.85) -- (-1.25, 1.85);
+					
+					\node[anchor=east] at (-1.95, 1.55) {\texttt{mem\_ready}};
+					\draw[->, thick] (-1.90, 1.55) -- (-1.25, 1.55);
+					
+					\node[anchor=east] at (-1.95, 1.25) {\texttt{busy}};
+					\draw[->, thick] (-1.90, 1.25) -- (-1.25, 1.25);
+					
+					% Tín hiệu vào thanh ghi chốt (5 đường)
+					\node[anchor=east] at (-1.95, 0.02) {\texttt{clk}};
+					\draw[thick] (-1.90, 0.02) -- (-1.25, 0.02);
+					\draw[thick] (-1.25, 0.10) -- (-1.09, 0.02) -- (-1.25, -0.06);
+					
+					\node[anchor=east] at (-1.95, -0.31) {\texttt{rst\_n}};
+					\draw[thick] (-1.90, -0.31) -- (-1.33, -0.31);
+					\draw[thick, fill=white] (-1.29, -0.31) circle (0.04cm);
+					
+					\node[anchor=east] at (-1.95, -0.65) {\texttt{mem\_we}};
+					\draw[->, thick] (-1.90, -0.65) -- (-1.25, -0.65);
+					
+					\node[anchor=east] at (-1.95, -0.99) {\texttt{line\_idx[13:0]}};
+					\draw[->, thick] (-1.90, -0.99) -- (-1.25, -0.99);
+					
+					\node[anchor=east] at (-1.95, -1.33) {\texttt{mem\_wdata[127:0]}};
+					\draw[->, thick] (-1.90, -1.33) -- (-1.25, -1.33);
+					
+					% Mũi tên cho phép chốt (WE)
+					\draw[->, thick, green!50!black] (1.15, 1.05) -- node[right, font=\tiny] {Cho phép chốt} (1.15, 0.25);
+				\end{tikzpicture}%
+			}
+			\par\vspace{0.2em}
+			{\scriptsize \texttt{rst\_n = 0} xóa thanh ghi điều khiển, giữ \texttt{mem\_storage}. Bên Cache đặt \texttt{mem\_req = \textasciitilde{}mem\_ready}, nên cần \texttt{!mem\_ready} để tránh nhận nhầm lệnh khi \texttt{busy = 0}.}
+		\end{block}
+		
+		\column{0.46\textwidth}
+		\centering
+		 \includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{figures/anhcuado/busy.png}
+		
+		\par\vspace{0.2em}
+		{\scriptsize Mã Verilog reset và chốt yêu cầu trong \texttt{main\_memory\_model.v}}
+	\end{columns}
+\end{frame}
+\begin{frame}{3.2 Mô hình bộ nhớ chính DRAM}
+	\begin{columns}[c,onlytextwidth]
+		\column{0.52\textwidth}
+		\begin{block}{3. Khối thực thi}
+			\centering
+			\vspace{0.15em}
+			\resizebox{0.92\linewidth}{!}{%
+				\begin{tikzpicture}[>=stealth, every node/.style={font=\scriptsize},
+					cond/.style={diamond, aspect=2.1, draw=black!85, fill=blue!8, align=center, inner sep=1pt, line width=0.8pt},
+					act/.style={rectangle, rounded corners=3pt, draw=black!85, align=center, minimum height=0.58cm, line width=0.8pt}]
+					
+					% 1. Kiểm tra bộ đếm trễ
+					\node[cond] (cnt) at (-0.4, 2.00) {\texttt{cnt < 6?}};
+					\node[act, fill=orange!12, text width=2.15cm] (inc) at (2.45, 2.00)
+					{Tăng bộ đếm\\[-1pt]\texttt{cnt <= cnt + 1}};
+					
+					% 2. Đủ 6 chu kỳ -> Phát ready
+					\node[act, fill=green!12, text width=3.35cm] (done) at (-0.4, 0.55)
+					{\texttt{busy <= 0; cnt <= 0}\\[-1pt]\texttt{mem\_ready <= 1}};
+					
+					% 3. Phân nhánh đọc / ghi mảng nhớ
+					\node[cond] (we) at (-0.4, -0.85) {\texttt{latched\_we == 1?}};
+					\node[act, fill=red!8, text width=2.55cm] (wr) at (-2.05, -2.05)
+					{Ghi (Write-Back)\\[-1pt]\texttt{mem\_storage[idx]}\\[-1pt]\texttt{<= latched\_wdata}};
+					\node[act, fill=green!8, text width=2.55cm] (rd) at (1.25, -2.05)
+					{Đọc (Refill)\\[-1pt]\texttt{mem\_rdata <=}\\[-1pt]\texttt{mem\_storage[idx]}};
+					
+					% Đường nối luồng điều khiển
+					\draw[->, thick, orange!80!black] (cnt.east) -- node[above, yshift=2pt, font=\tiny] {Có} (inc.west);
+					\draw[->, thick, green!50!black] (cnt.south) -- node[right, xshift=2pt, font=\tiny] {Không} (done.north);
+					\draw[->, thick] (done.south) -- (we.north);
+					\draw[->, thick] (we.west) -| node[pos=0.25, above, yshift=1pt, font=\tiny] {Có} (wr.north);
+					\draw[->, thick] (we.east) -| node[pos=0.25, above, yshift=1pt, font=\tiny] {Không} (rd.north);
+				\end{tikzpicture}%
+			}
+			\par\vspace{0.15em}
+			{\scriptsize Đủ $6$ chu kỳ đếm ($1 \rightarrow 6$) thì phát \texttt{mem\_ready}; tính cả chu kỳ chốt lệnh \& nhận xung, 1 giao dịch tốn $8\text{ clk}$.}
+		\end{block}
+		
+		\column{0.46\textwidth}
+		\centering
+		 \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{figures/anhcuado/latency.png}
+		
+		\par\vspace{0.2em}
+		{\scriptsize Mã Verilog đếm trễ và truy xuất mảng trong \texttt{main\_memory\_model.v}}
+	\end{columns}
+\end{frame}

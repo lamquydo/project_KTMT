@@ -219,31 +219,55 @@ Với mô hình DRAM trong [`sim/main_memory_model.v`](sim/main_memory_model.v) 
 ## 6. Hướng Dẫn Cài Đặt & Chạy Mô Phỏng
 
 ### 6.1. Yêu cầu công cụ
-- **Icarus Verilog** (`iverilog` và `vvp`): Biên dịch và chạy mô phỏng Verilog HDL.
-- **GTKWave** *(tùy chọn)*: Mở file dạng sóng `cache_sim.vcd` để kiểm tra tín hiệu theo từng chu kỳ clock.
+- **Icarus Verilog** (`iverilog`, `vvp`): Biên dịch và chạy mô phỏng Verilog HDL (mặc định trên Windows thường cài tại `C:\iverilog\bin\`).
+- **GTKWave**: Mở file dạng sóng `cache_sim.vcd` để quan sát tín hiệu theo từng chu kỳ clock (mặc định thường cài tại `C:\iverilog\gtkwave\bin\`).
 
-### 6.2. Chạy nhanh trên Windows (Khuyến nghị)
-Chạy script [`scripts/run_sim.bat`](scripts/run_sim.bat) từ thư mục gốc dự án (tự động tìm `iverilog` trong `PATH` hoặc `C:\iverilog\bin`):
-```cmd
+### 6.2. Chạy mô phỏng (Copy & dán vào PowerShell / Terminal)
+
+**Cách 1 — Chạy nhanh bằng script (Windows):**
+```powershell
+cd B:\KTMT\project_KTMT
 .\scripts\run_sim.bat
 ```
 
-### 6.3. Biên dịch và chạy thủ công (Windows / Linux / macOS)
+**Cách 2 — Chạy trực tiếp từng lệnh (dùng được ngay kể cả khi chưa thêm vào `PATH`):**
+```powershell
+cd B:\KTMT\project_KTMT
+C:\iverilog\bin\iverilog.exe -I rtl -o sim/cache_sim.out rtl/cache_top.v rtl/cache_controller.v rtl/tag_array.v rtl/data_array.v rtl/lru_logic.v sim/main_memory_model.v sim/tb_cache_top.v
+C:\iverilog\bin\vvp.exe sim/cache_sim.out
+```
+
+*(Nếu máy đã cấu hình `iverilog`/`vvp` trong `PATH` hoặc dùng Linux/macOS, chỉ cần chạy:)*
 ```bash
 iverilog -I rtl -o sim/cache_sim.out rtl/cache_top.v rtl/cache_controller.v rtl/tag_array.v rtl/data_array.v rtl/lru_logic.v sim/main_memory_model.v sim/tb_cache_top.v
 vvp sim/cache_sim.out
 ```
 
-### 6.4. Quan sát dạng sóng trên GTKWave
-Sau khi chạy `vvp`, file `cache_sim.vcd` được sinh ra ở thư mục gốc. Mở bằng GTKWave:
+Sau khi chạy xong, file mô phỏng `sim/cache_sim.out` và file dạng sóng `cache_sim.vcd` sẽ được tạo tại thư mục gốc `B:\KTMT\project_KTMT`.
+
+### 6.3. Mở biểu đồ sóng trên GTKWave (Copy & chạy ngay)
+
+**Trên Windows (chưa cần thêm `PATH`):**
+```powershell
+cd B:\KTMT\project_KTMT
+C:\iverilog\gtkwave\bin\gtkwave.exe cache_sim.vcd
+```
+
+*(Hoặc nếu `gtkwave` đã có trong `PATH` / Linux / macOS:)*
 ```bash
 gtkwave cache_sim.vcd
 ```
-Các nhóm tín hiệu khuyến nghị thêm vào màn hình quan sát (trong `tb_cache_top.u_dut`):
-- **Giao diện CPU:** `clk`, `rst_n`, `cpu_req`, `cpu_we`, `cpu_addr[31:0]`, `cpu_wdata[31:0]`, `cpu_rdata[31:0]`, `cpu_ready`
-- **FSM & Hit/Miss/LRU:** `state_out[2:0]`, `hit_out`, `miss_out`, `hit0`, `hit1`, `victim_way`, `lru_bit`
-- **Mảng Tag/Cờ:** `valid0`, `dirty0`, `tag0[20:0]`, `valid1`, `dirty1`, `tag1[20:0]`
-- **Giao diện DRAM:** `mem_req`, `mem_we`, `mem_addr[31:0]`, `mem_wdata[127:0]`, `mem_rdata[127:0]`, `mem_ready`
+
+**Thao tác nhanh trong GTKWave:**
+1. Ở khung **SST** (bên trái), mở rộng `tb_cache_top` -> chọn `u_dut` (hoặc `u_dut.u_lru_logic`, `u_main_memory`).
+2. Kéo/chọn các tín hiệu từ khung **Signals** phía dưới sang cửa sổ sóng **Waves** (hoặc nhấn nút **Append**).
+3. Nhấn phím **`Ctrl + Alt + F`** (hoặc biểu tượng kính lúp **Zoom Fit**) để hiển thị toàn bộ biểu đồ sóng.
+
+Các nhóm tín hiệu khuyến nghị quan sát:
+- **Giao diện CPU (`tb_cache_top.u_dut`):** `clk`, `rst_n`, `cpu_req`, `cpu_we`, `cpu_addr[31:0]`, `cpu_wdata[31:0]`, `cpu_rdata[31:0]`, `cpu_ready`
+- **FSM & Hit/Miss/LRU (`tb_cache_top.u_dut` / `u_lru_logic`):** `state_out[2:0]`, `hit_out`, `miss_out`, `hit0`, `hit1`, `victim_way`, `lru_bit`, `lru_update`, `access_way`
+- **Mảng Tag/Cờ (`tb_cache_top.u_dut`):** `valid0`, `dirty0`, `tag0[20:0]`, `valid1`, `dirty1`, `tag1[20:0]`
+- **Giao diện DRAM (`tb_cache_top.u_main_memory`):** `mem_req`, `mem_we`, `mem_addr[31:0]`, `mem_wdata[127:0]`, `mem_rdata[127:0]`, `mem_ready`, `busy`, `latency_counter[3:0]`
 
 ---
 
