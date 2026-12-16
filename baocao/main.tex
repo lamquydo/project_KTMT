@@ -2,17 +2,18 @@
 \usepackage{preamble}
 
 \begin{document}
+
+% 1. Trang bìa
 \hypersetup{pageanchor=false}
 \pagenumbering{gobble}
 \subfile{chapter/title}
 
+% 2. Phần đầu báo cáo
 \clearpage
 \hypersetup{pageanchor=true}
 \pagenumbering{roman}
 
 \subfile{chapter/abstract}
-\clearpage
-\subfile{chapter/section0_loimodau}
 \clearpage
 
 \phantomsection
@@ -33,14 +34,24 @@
 \subfile{chapter/abbreviations}
 \clearpage
 
-\pagenumbering{arabic}
-\subfile{chapter/section1_abstract}
-\subfile{chapter/tung}
-\subfile{chapter/phuc}
-\subfile{chapter/do}
-\subfile{chapter/nhan}
-\subfile{chapter/ketluan}
+\subfile{chapter/contributions}
+\clearpage
 
-\printbibliography[heading=bibintoc,title={Tài liệu tham khảo}]
+% 3. Nội dung chính báo cáo
+\pagenumbering{arabic}
+\subfile{chapter/chap1_intro}
+\subfile{chapter/chap2_methodology}
+\subfile{chapter/chap3_results}
+
+% Tài liệu tham khảo (IEEE numerical citation style [1], [2], ...)
+\clearpage
+{\setstretch{1.25}\renewcommand*{\bibfont}{\small}\setlength{\bibitemsep}{3pt}%
+\printbibliography[heading=bibintoc,title={Tài liệu tham khảo}]}
+
+% Phụ lục: Kế hoạch làm việc của nhóm
+\clearpage
+\appendix
+\renewcommand{\chaptername}{Phụ lục}
+\subfile{chapter/appendix_workplan}
 
 \end{document}

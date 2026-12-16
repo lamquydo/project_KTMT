@@ -1,0 +1,943 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+\chapter{Phương pháp luận}
+\label{chap:methodology}
+
+Chương~\ref{chap:methodology} trình bày toàn diện phương pháp triển khai dự án: lựa chọn ngôn ngữ mô tả phần cứng và hệ sinh thái công cụ, kiến trúc tổng thể cùng cấu trúc mã nguồn, thiết kế chi tiết từng phân hệ phần cứng mức RTL (Đường dữ liệu và mảng SRAM, Bộ điều khiển FSM $5$ trạng thái, Thuật toán thay thế True LRU, Mô hình DRAM và các module đối chứng), và phương pháp xây dựng môi trường kiểm chứng tự động cùng thiết kế thực nghiệm đo hiệu năng.
+
+\section{Ngôn ngữ mô tả phần cứng, công cụ và tổ chức hệ thống}
+
+\subsection{Lựa chọn ngôn ngữ Verilog HDL và quy trình công cụ}
+Để mô tả chính xác hoạt động phần cứng ở mức truyền thanh ghi (RTL) theo từng chu kỳ xung nhịp, nhóm lựa chọn ngôn ngữ \textbf{Verilog HDL theo chuẩn IEEE 1364-2005} \cite{ieee_verilog_2005, harris_harris_ddca}. Mã nguồn được phân tách nghiêm ngặt thành hai ranh giới:
+\begin{itemize}
+    \item \textbf{Mã nguồn tổng hợp được (\texttt{rtl/}):} Chỉ sử dụng cấu trúc mạch tuần tự (\texttt{always @(posedge clk or negedge rst\_n)} với phép gán không chặn \texttt{<=}) và mạch tổ hợp (\texttt{assign}, \texttt{always @(*)} có gán mặc định đầy đủ với phép gán chặn \texttt{=}) để tránh sinh mạch chốt khi tổng hợp. Toàn bộ độ rộng bus và mã trạng thái được tham số hóa tập trung trong \texttt{rtl/cache\_defines.vh}.
+    \item \textbf{Mã nguồn mô phỏng hành vi (\texttt{sim/}):} Sử dụng các cấu trúc phục vụ kiểm chứng như khối \texttt{initial}, tạo xung nhịp \texttt{\#delay}, tác vụ tự kiểm tra \texttt{task}, lệnh xuất nhật ký \texttt{\$display} và xuất dạng sóng \texttt{\$dumpfile}/\texttt{\$dumpvars}.
+\end{itemize}
+
+Quy trình triển khai và kiểm chứng khai thác đồng bộ các công cụ hiện đại mã nguồn mở:
+\begin{itemize}
+    \item \textbf{Icarus Verilog 12.0 (\texttt{iverilog}, \texttt{vvp}) \cite{iverilog_docs}:} Biên dịch cú pháp RTL chuẩn IEEE 1364-2005, chạy mô phỏng sự kiện rời rạc chu kỳ chính xác và xuất kết quả đo định lượng ra tệp CSV.
+    \item \textbf{GTKWave \cite{gtkwave_docs}:} Đọc tệp dạng sóng \texttt{.vcd} kết hợp $5$ tệp cấu hình tín hiệu dựng sẵn (\texttt{waves/bieu\_do\_1.gtkw} đến \texttt{bieu\_do\_5.gtkw}) để đối chiếu định thời, kiểm tra giao thức bắt tay bus và cô lập lỗi giao dịch ảo.
+    \item \textbf{Tự động hóa và trực quan hóa (\texttt{scripts/}):} Script Windows Batch (\texttt{run\_sim.bat}, \texttt{run\_benchmarks.bat}) tự động biên dịch, chạy toàn bộ chuỗi benchmark quét tham số độ trễ DRAM và gọi kịch bản Python 3 sử dụng thư viện \textbf{Matplotlib} \cite{hunter_2007_matplotlib} (\texttt{scripts/plot\_benchmarks.py}) để vẽ biểu đồ vector PDF độ phân giải cao.
+    \item \textbf{Quản trị phiên bản và biên soạn:} Kho mã nguồn được quản lý tập trung bằng Git/GitHub, còn tài liệu kỹ thuật và báo cáo được biên soạn bằng \LaTeX{} (vẽ sơ đồ mạch số trực tiếp bằng TikZ).
+\end{itemize}
+
+\subsection{Kiến trúc kết nối tổng quan và tổ chức mã nguồn}
+Hệ thống kiểm thử được xây dựng theo mô hình ba tầng như minh họa trên Hình~\ref{fig:system_hierarchy}: khối sinh giao dịch CPU/Testbench (\texttt{tb\_cache\_top}) giao tiếp qua bus $32\text{-bit}$ với bộ điều khiển Cache L1 $4\,\text{KB}$ (\texttt{cache\_top}), còn phía dưới Cache nối với mô hình DRAM $256\,\text{KB}$ (\texttt{main\_memory\_model}) qua bus $128\text{-bit}$. Danh mục toàn bộ $14$ tệp mã nguồn RTL và mô phỏng của dự án được tổng hợp trong Bảng~\ref{tab:repo_structure}.
+
+\begin{figure}[H]
+\centering
+\caption{Kiến trúc kết nối ba tầng CPU/Testbench -- Cache L1 4\,KB -- DRAM}
+\label{fig:system_hierarchy}
+\begin{tikzpicture}[>=Stealth, scale=0.86, transform shape, node distance=2.25cm]
+    \node[regbox, minimum width=3.1cm, minimum height=1.55cm] (cpu)
+        {\textbf{CPU / Testbench}\\(\texttt{tb\_cache\_top})\\{\scriptsize 100\,MHz, 32-bit Word}};
+    \node[membox, minimum width=3.6cm, minimum height=1.65cm, right=of cpu] (cache)
+        {\textbf{4\,KB L1 Cache}\\(\texttt{cache\_top})\\{\scriptsize 2-Way Set-Assoc. (128 Sets)}};
+    \node[logicbox, minimum width=3.2cm, minimum height=1.55cm, right=of cache] (dram)
+        {\textbf{Mô hình DRAM}\\(\texttt{main\_memory\_model})\\{\scriptsize 256\,KB, Line 128-bit}};
+
+    \draw[{Stealth[length=4.5pt]}-{Stealth[length=4.5pt]}, thick, draw=red!75!black]
+        (cpu.east) -- node[above, font=\scriptsize]{Bus 32-bit}
+                      node[below, font=\scriptsize, align=center, text=blue!80!black]{Hit:\\\textbf{1 chu kỳ}} (cache.west);
+    \draw[{Stealth[length=4.5pt]}-{Stealth[length=4.5pt]}, thick, draw=blue!75!black]
+        (cache.east) -- node[above, font=\scriptsize]{Bus 128-bit}
+                        node[below, font=\scriptsize, align=center, text=red!75!black]{Miss:\\\textbf{10 / 18 chu kỳ}} (dram.west);
+\end{tikzpicture}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Tổ chức mã nguồn RTL và mô phỏng trong dự án}
+\label{tab:repo_structure}
+\footnotesize
+\renewcommand{\arraystretch}{1.20}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.9cm} l >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tệp mã nguồn} & \textbf{Loại / Thuộc tính} & \textbf{Chức năng đảm nhiệm trong hệ thống} \\
+\midrule
+\texttt{rtl/cache\_defines.vh} & Header RTL & Khai báo hằng số kiến trúc, chỉ số lát cắt bit địa chỉ và mã hóa $5$ trạng thái FSM. \\
+\texttt{rtl/tag\_array.v} & Synthesizable RTL & Lưu trữ $128$ mục \texttt{Tag} ($21\text{-bit}$), \texttt{Valid} ($1\text{-bit}$) và \texttt{Dirty} ($1\text{-bit}$) cho một Way. \\
+\texttt{rtl/data\_array.v} & Synthesizable RTL & Lưu $128$ dòng $128\text{-bit}$ ($2\,\text{KB}$/Way); ghi trọn dòng hoặc chọn lọc Word và đọc MUX 4-1. \\
+\texttt{rtl/lru\_logic.v} & Synthesizable RTL & Lưu $128\,\text{bit}$ True LRU và mạch tổ hợp chọn \texttt{victim\_way} theo $3$ mức ưu tiên. \\
+\texttt{rtl/cache\_controller.v} & Synthesizable RTL & Bộ điều khiển FSM $5$ trạng thái, thanh ghi chốt, mạch trộn từ và điều khiển bus. \\
+\texttt{rtl/cache\_top.v} & Synthesizable RTL & Module đỉnh ghép nối 2 Way SRAM, LRU, Controller, so sánh Tag song song và Refill Bypass. \\
+\texttt{sim/main\_memory\_model.v} & Behavioral Sim & Mô phỏng DRAM $256\,\text{KB}$ bus $128\text{-bit}$, độ trễ cấu hình $L$ và khóa chống giao dịch ảo. \\
+\texttt{sim/tb\_cache\_top.v} & Testbench Sim & Tạo xung $100\,\text{MHz}$, kiểm chứng $8$ kịch bản ($26$ giao dịch), đo Hit/Miss Rate và AMAT. \\
+\texttt{rtl/nocache\_controller.v} & Synthesizable RTL & Bộ điều khiển không có Cache ($2$ trạng thái) nối CPU trực tiếp DRAM để đo Speedup. \\
+\texttt{rtl/replacement\_policy.v} & Synthesizable RTL & Khối chọn nạn nhân tham số hóa $4$ thuật toán: True LRU, FIFO, Random LFSR, LFU $4\text{-bit}$. \\
+\texttt{rtl/cache\_top\_policy.v} & Synthesizable RTL & Phiên bản \texttt{cache\_top} gắn tham số \texttt{REPL\_POLICY} cho thí nghiệm so sánh thuật toán. \\
+\texttt{sim/direct\_dram\_model.v} & Behavioral Sim & Mô hình DRAM $32\text{-bit}$ ($256\,\text{KB}$) đồng bộ tham số trễ $L$ cho cấu hình Không Cache. \\
+\texttt{sim/tb\_cache\_vs\_nocache.v} & Benchmark Sim & So sánh Có Cache và Không Cache trên $6$ tập tải và $4$ mức độ trễ DRAM. \\
+\texttt{sim/\allowbreak tb\_replacement\_compare.v} & Benchmark Sim & Đo song song $4$ thuật toán thay thế đẳng dung lượng $4\,\text{KB}$ trên $5$ tải và xuất CSV. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Thiết kế kiến trúc đường dữ liệu và các mảng SRAM}
+\label{sec:datapath}
+
+\subsection{Phân hoạch địa chỉ 32-bit và ngân sách bit SRAM}
+Với không gian địa chỉ CPU rộng $32\,\text{bit}$ định nghĩa trong \texttt{rtl/cache\_defines.vh} \cite{patterson_hennessy_cod, stallings_coa}, mỗi địa chỉ byte được phân tách thành bốn trường chức năng như trên Hình~\ref{fig:addr_partition}: \textit{Byte Offset} \texttt{[1:0]} ($2\,\text{bit}$, luôn bằng \texttt{2'b00} do căn chỉnh Word), \textit{Word Select} \texttt{[3:2]} ($2\,\text{bit}$ chọn $1/4$ Word trong dòng $16\,\text{Bytes}$), \textit{Set Index} \texttt{[10:4]} ($7\,\text{bit}$ chọn $1/128$ tập hợp vì $4{,}096/(16\times 2) = 128 = 2^7$), và \textit{Tag} \texttt{[31:11]} ($21\,\text{bit}$ định danh khối DRAM). Bảng~\ref{tab:addr_examples} minh họa kết quả giải mã một số địa chỉ thực tế trong testbench.
+
+\begin{figure}[H]
+\centering
+\caption{Phân hoạch địa chỉ CPU 32-bit trong \texttt{rtl/cache\_defines.vh}}
+\label{fig:addr_partition}
+\begin{tikzpicture}[scale=0.95, transform shape]
+    \draw[thick, fill=cyan!16]   (0.0,0) rectangle (5.8,0.85) node[midway, font=\sffamily\bfseries\small]{Tag (21 bits)};
+    \draw[thick, fill=yellow!22] (5.8,0) rectangle (8.7,0.85) node[midway, font=\sffamily\bfseries\small]{Index (7 bits)};
+    \draw[thick, fill=red!14]    (8.7,0) rectangle (10.4,0.85) node[midway, font=\sffamily\bfseries\scriptsize]{Word (2b)};
+    \draw[thick, fill=gray!16]   (10.4,0) rectangle (11.9,0.85) node[midway, font=\sffamily\bfseries\scriptsize]{Byte (2b)};
+
+    \node[font=\ttfamily\scriptsize, above] at (0.15,0.85) {31};
+    \node[font=\ttfamily\scriptsize, above] at (5.62,0.85) {11};
+    \node[font=\ttfamily\scriptsize, above] at (6.00,0.85) {10};
+    \node[font=\ttfamily\scriptsize, above] at (8.52,0.85) {4};
+    \node[font=\ttfamily\scriptsize, above] at (8.88,0.85) {3};
+    \node[font=\ttfamily\scriptsize, above] at (10.22,0.85) {2};
+    \node[font=\ttfamily\scriptsize, above] at (10.58,0.85) {1};
+    \node[font=\ttfamily\scriptsize, above] at (11.75,0.85) {0};
+
+    \node[font=\sffamily\scriptsize, below, text=blue!80!black] at (2.9,-0.08) {Định danh khối nhớ DRAM};
+    \node[font=\sffamily\scriptsize, below, text=blue!80!black] at (7.25,-0.08) {Chọn 1 trong 128 Sets};
+    \draw[red!75!black, thick] (8.75,-0.12) -- (8.75,-0.32) -- (11.85,-0.32) -- (11.85,-0.12);
+    \draw[red!75!black, thick] (10.30,-0.32) -- (10.30,-0.46);
+    \node[font=\sffamily\scriptsize, below, text=red!75!black] at (10.30,-0.46) {Block Offset (4 bits = 16\,Bytes)};
+\end{tikzpicture}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Ví dụ phân rã địa chỉ 32-bit trong testbench}
+\label{tab:addr_examples}
+\footnotesize
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{l c c c c X}
+\toprule
+\textbf{Địa chỉ CPU} & \textbf{Tag \texttt{[31:11]}} & \textbf{Index \texttt{[10:4]}} & \textbf{W} & \textbf{B} & \textbf{Vai trò trong Testbench} \\
+\midrule
+\texttt{0x0000\_1000} & \texttt{0x000002} & \texttt{0} (\texttt{0x00}) & \texttt{0} & \texttt{0} & Kịch bản 1, 2, 3, 5 (Set 0) \\
+\texttt{0x0000\_2000} & \texttt{0x000004} & \texttt{0} (\texttt{0x00}) & \texttt{0} & \texttt{0} & Kịch bản 4, 5 (Set 0, Way 1) \\
+\texttt{0x0000\_00A0} & \texttt{0x000000} & \texttt{10} (\texttt{0x0A}) & \texttt{0} & \texttt{0} & Kịch bản 7 (Block A, Set 10) \\
+\texttt{0x0000\_07FC} & \texttt{0x000000} & \texttt{127} (\texttt{0x7F}) & \texttt{3} & \texttt{0} & Kịch bản 8 (Biên trên Set 127, Word 3) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Về mặt tổ chức vật lý, $128$ tập hợp từ \texttt{Set 0} đến \texttt{Set 127} lưu hai đường dữ liệu độc lập cùng $1\,\text{bit}$ trạng thái True LRU như trên Hình~\ref{fig:sram_org}. Mảng SRAM không lưu $7\,\text{bit}$ \texttt{Index} vì chỉ số hàng $0\text{--}127$ đã ngầm định Index, tiết kiệm $256 \times 7 = 1{,}792\,\text{bit}$ \cite{patterson_hennessy_cod, hennessy_patterson_caqa}. Tổng ngân sách bit SRAM được tính trong Bảng~\ref{tab:sram_budget} đạt $38{,}784\,\text{bit} \approx 4.73\,\text{KB}$ (theo quy ước $1\,\text{KB} = 1{,}024\,\text{Bytes}$), trong đó siêu dữ liệu chiếm $15.51\%$.
+
+\begin{figure}[H]
+\centering
+\caption{Tổ chức lưu trữ vật lý 128 tập hợp trong mảng SRAM}
+\label{fig:sram_org}
+\begin{tikzpicture}[scale=0.88, transform shape]
+    \node[font=\sffamily\bfseries\footnotesize, text=blue!85!black] at (3.25, 1.90) {Way 0 (151 bits/line)};
+    \node[font=\sffamily\bfseries\footnotesize, text=blue!85!black] at (8.75, 1.90) {Way 1 (151 bits/line)};
+    \node[font=\sffamily\bfseries\footnotesize, text=red!80!black]  at (12.15, 1.90) {LRU};
+
+    \node[font=\sffamily\bfseries\scriptsize, anchor=east] at (0.35, 1.25) {Set 0};
+    \draw[thick, fill=red!12]    (0.5, 0.95) rectangle (1.1, 1.55) node[midway, font=\ttfamily\scriptsize]{V};
+    \draw[thick, fill=red!12]    (1.1, 0.95) rectangle (1.7, 1.55) node[midway, font=\ttfamily\scriptsize]{D};
+    \draw[thick, fill=cyan!18]   (1.7, 0.95) rectangle (3.3, 1.55) node[midway, font=\ttfamily\scriptsize]{Tag (21b)};
+    \draw[thick, fill=yellow!20] (3.3, 0.95) rectangle (5.9, 1.55) node[midway, font=\ttfamily\scriptsize]{Data (128b = 4W)};
+
+    \draw[thick, fill=red!12]    (6.1, 0.95) rectangle (6.7, 1.55) node[midway, font=\ttfamily\scriptsize]{V};
+    \draw[thick, fill=red!12]    (6.7, 0.95) rectangle (7.3, 1.55) node[midway, font=\ttfamily\scriptsize]{D};
+    \draw[thick, fill=cyan!18]   (7.3, 0.95) rectangle (8.9, 1.55) node[midway, font=\ttfamily\scriptsize]{Tag (21b)};
+    \draw[thick, fill=yellow!20] (8.9, 0.95) rectangle (11.5, 1.55) node[midway, font=\ttfamily\scriptsize]{Data (128b = 4W)};
+
+    \draw[thick, fill=orange!18] (11.7, 0.95) rectangle (12.6, 1.55) node[midway, font=\ttfamily\scriptsize]{1b};
+
+    \node[font=\sffamily\bfseries\small] at (0.0, 0.58) {$\vdots$};
+    \node[font=\sffamily\bfseries\small] at (3.2, 0.58) {$\vdots$};
+    \node[font=\sffamily\bfseries\small] at (8.8, 0.58) {$\vdots$};
+    \node[font=\sffamily\bfseries\small] at (12.15, 0.58) {$\vdots$};
+
+    \node[font=\sffamily\bfseries\scriptsize, anchor=east] at (0.35, 0.0) {Set 127};
+    \draw[thick, fill=red!12]    (0.5, -0.3) rectangle (1.1, 0.3) node[midway, font=\ttfamily\scriptsize]{V};
+    \draw[thick, fill=red!12]    (1.1, -0.3) rectangle (1.7, 0.3) node[midway, font=\ttfamily\scriptsize]{D};
+    \draw[thick, fill=cyan!18]   (1.7, -0.3) rectangle (3.3, 0.3) node[midway, font=\ttfamily\scriptsize]{Tag (21b)};
+    \draw[thick, fill=yellow!20] (3.3, -0.3) rectangle (5.9, 0.3) node[midway, font=\ttfamily\scriptsize]{Data (128b = 4W)};
+
+    \draw[thick, fill=red!12]    (6.1, -0.3) rectangle (6.7, 0.3) node[midway, font=\ttfamily\scriptsize]{V};
+    \draw[thick, fill=red!12]    (6.7, -0.3) rectangle (7.3, 0.3) node[midway, font=\ttfamily\scriptsize]{D};
+    \draw[thick, fill=cyan!18]   (7.3, -0.3) rectangle (8.9, 0.3) node[midway, font=\ttfamily\scriptsize]{Tag (21b)};
+    \draw[thick, fill=yellow!20] (8.9, -0.3) rectangle (11.5, 0.3) node[midway, font=\ttfamily\scriptsize]{Data (128b = 4W)};
+
+    \draw[thick, fill=orange!18] (11.7, -0.3) rectangle (12.6, 0.3) node[midway, font=\ttfamily\scriptsize]{1b};
+\end{tikzpicture}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Phân bổ ngân sách bit SRAM của Cache 4\,KB 2-Way Set-Associative}
+\label{tab:sram_budget}
+\footnotesize
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{X l r r}
+\toprule
+\textbf{Thành phần lưu trữ} & \textbf{Công thức tính} & \textbf{Số bit} & \textbf{Tỷ trọng} \\
+\midrule
+Mảng dữ liệu 2 Ways & $128 \times 2 \times 128$ & $32{,}768$ & $84.49\%$ \\
+Mảng thẻ định danh Tag 2 Ways & $128 \times 2 \times 21$ & $5{,}376$ & $13.86\%$ \\
+Cờ hợp lệ Valid và cờ bẩn Dirty & $128 \times 2 \times (1 + 1)$ & $512$ & $1.32\%$ \\
+Mảng trạng thái thay thế True LRU & $128 \times 1$ & $128$ & $0.33\%$ \\
+\midrule
+\textbf{Tổng ngân sách mảng nhớ SRAM của Cache} & $\boldsymbol{128 \times (2 \times 151 + 1)}$ & $\mathbf{38{,}784}$ & $\mathbf{100.00\%}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Thiết kế mảng siêu dữ liệu \texttt{tag\_array.v} và mảng dữ liệu \texttt{data\_array.v}}
+Module \texttt{rtl/tag\_array.v} lưu siêu dữ liệu của $1$ Way gồm ba mảng $128$ phần tử (\texttt{tag\_mem[20:0]}, \texttt{valid\_mem}, \texttt{dirty\_mem}, tổng $2{,}944\,\text{bit/Way}$). Khi \texttt{!rst\_n}, cả ba mảng được xóa bất đồng bộ về \texttt{0}. Tại cạnh lên \texttt{posedge clk}, tín hiệu \texttt{tag\_we = 1} nạp \texttt{tag\_in} và tự động bật \texttt{valid\_mem[index] <= 1'b1}, còn \texttt{dirty\_we = 1} cập nhật độc lập cờ \texttt{Dirty} theo Bảng~\ref{tab:tag_truth}. Ở phía đọc, các ngõ ra \texttt{tag\_out}, \texttt{valid\_out}, \texttt{dirty\_out} xuất tổ hợp trực tiếp bằng \texttt{assign} để hoàn tất so sánh Tag trong $1$ chu kỳ (Hình~\ref{fig:tag_array_block}, Bảng~\ref{tab:tag_array_ports}, Đoạn mã~\ref{lst:tag_array}).
+
+\begin{figure}[H]
+\centering
+\caption{Sơ đồ khối giao diện \texttt{rtl/tag\_array.v}}
+\label{fig:tag_array_block}
+\begin{tikzpicture}[>=Stealth]
+    \node[membox, minimum width=3.5cm, minimum height=3.1cm] (ta)
+        {\textbf{\texttt{tag\_array}}\\[3pt]
+         {\scriptsize 128 Sets $\times$ 23\,bits}\\[4pt]
+         \texttt{tag\_mem[20:0]}\\{\tiny (128 $\times$ 21b)}\\[2pt]
+         \texttt{valid\_mem} {\tiny (128 $\times$ 1b)}\\[2pt]
+         \texttt{dirty\_mem} {\tiny (128 $\times$ 1b)}};
+
+    \draw[dataline] (-3.8, 1.08) -- node[above, font=\ttfamily\scriptsize]{index[6:0]} ($(ta.west)+(0,1.08)$);
+    \draw[dataline] (-3.8, 0.44) -- node[above, font=\ttfamily\scriptsize]{tag\_in[20:0]} ($(ta.west)+(0,0.44)$);
+    \draw[ctrlline] (-3.8,-0.20) -- node[above, font=\ttfamily\scriptsize, text=blue!80!black]{tag\_we} ($(ta.west)+(0,-0.20)$);
+    \draw[ctrlline] (-3.8,-0.72) -- node[above, font=\ttfamily\scriptsize, text=blue!80!black]{dirty\_we} ($(ta.west)+(0,-0.72)$);
+    \draw[ctrlline] (-3.8,-1.20) -- node[above, font=\ttfamily\scriptsize, text=blue!80!black]{dirty\_in} ($(ta.west)+(0,-1.20)$);
+
+    \draw[dataline] ($(ta.east)+(0,0.88)$)  -- +(1.9,0) node[right, font=\ttfamily\scriptsize]{tag\_out[20:0]};
+    \draw[dataline] ($(ta.east)+(0,0.0)$)   -- +(1.9,0) node[right, font=\ttfamily\scriptsize]{valid\_out};
+    \draw[dataline] ($(ta.east)+(0,-0.88)$) -- +(1.9,0) node[right, font=\ttfamily\scriptsize]{dirty\_out};
+
+    \draw[thick] ($(ta.south)+(-0.20,0)$) -- ($(ta.south)+(0,0.24)$) -- ($(ta.south)+(0.20,0)$);
+    \node[below, font=\ttfamily\scriptsize] at (ta.south) {clk, rst\_n};
+\end{tikzpicture}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Giao diện cổng vào/ra của \texttt{rtl/tag\_array.v}}
+\label{tab:tag_array_ports}
+\footnotesize
+\renewcommand{\arraystretch}{1.20}
+\begin{tabularx}{\textwidth}{l c c X}
+\toprule
+\textbf{Cổng tín hiệu} & \textbf{Chiều} & \textbf{Độ rộng (bit)} & \textbf{Ý nghĩa hoạt động} \\
+\midrule
+\texttt{clk}, \texttt{rst\_n} & In & $1, 1$ & Xung nhịp đồng bộ cạnh lên và reset bất đồng bộ mức thấp. \\
+\texttt{index} & In & $7$ & Chỉ số tập hợp \texttt{0..127} dùng cho cả thao tác đọc và ghi. \\
+\texttt{tag\_we}, \texttt{tag\_in} & In & $1, 21$ & Cho phép ghi \texttt{tag\_in} khi Refill và tự bật \texttt{valid\_mem[index] <= 1'b1}. \\
+\texttt{dirty\_we}, \texttt{dirty\_in} & In & $1, 1$ & Cho phép cập nhật cờ \texttt{dirty\_mem[index]} theo giá trị \texttt{dirty\_in}. \\
+\texttt{tag\_out}, \texttt{valid\_out}, \texttt{dirty\_out} & Out & $21, 1, 1$ & Ngõ ra đọc tổ hợp cấp trực tiếp cho bộ so sánh Tag và Controller. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Điều khiển ghi siêu dữ liệu vào \texttt{tag\_array.v} theo sự kiện}
+\label{tab:tag_truth}
+\footnotesize
+\renewcommand{\arraystretch}{1.20}
+\begin{tabularx}{\textwidth}{l c c c X}
+\toprule
+\textbf{Sự kiện} & \texttt{tag\_we} & \texttt{dirty\_we} & \texttt{dirty\_in} & \textbf{Tác động lên mảng siêu dữ liệu} \\
+\midrule
+Read Hit / Không ghi & \texttt{0} & \texttt{0} & \texttt{X} & Giữ nguyên Tag, Valid và Dirty. \\
+Read Miss (Refill)   & \texttt{1} & \texttt{1} & \texttt{0} & Nạp \texttt{tag\_in}, bật \texttt{valid=1}, đặt \texttt{dirty=0}. \\
+Write Miss (Refill)  & \texttt{1} & \texttt{1} & \texttt{1} & Nạp \texttt{tag\_in}, bật \texttt{valid=1}, đặt \texttt{dirty=1}. \\
+Write Hit            & \texttt{0} & \texttt{1} & \texttt{1} & Giữ nguyên Tag và Valid, chỉ bật cờ \texttt{dirty=1}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[style=verilogstyle, caption={Logic ghi đồng bộ và đọc tổ hợp trong \texttt{rtl/tag\_array.v}}, label={lst:tag_array}]
+always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+        for (i = 0; i < NUM_SETS; i = i + 1) begin
+            valid_mem[i] <= 1'b0;
+            dirty_mem[i] <= 1'b0;
+            tag_mem[i]   <= {TAG_WIDTH{1'b0}};
+        end
+    end else begin
+        if (tag_we) begin
+            tag_mem[index]   <= tag_in;
+            valid_mem[index] <= 1'b1;
+        end
+        if (dirty_we) dirty_mem[index] <= dirty_in;
+    end
+end
+assign tag_out = tag_mem[index]; assign valid_out = valid_mem[index]; assign dirty_out = dirty_mem[index];
+\end{lstlisting}
+\end{minipage}
+
+Tương ứng với mỗi Way, module \texttt{rtl/data\_array.v} lưu mảng \texttt{data\_mem[0:127]} rộng $128\,\text{bit}$ ($2\,\text{KB/Way}$, tổng $4\,\text{KB}$), đóng gói $4$ Word $32\text{-bit}$ liên tiếp. Thiết kế hỗ trợ hai chế độ ghi đồng bộ có thứ tự ưu tiên: ghi trọn dòng $128\text{-bit}$ khi \texttt{line\_we = 1} (Refill) và ghi chọn lọc $1$ lát cắt $32\text{-bit}$ theo \texttt{word\_idx} khi \texttt{word\_we = 1} (Write Hit, bảo toàn $3$ Word còn lại). Phía đọc cung cấp đồng thời hai cổng tổ hợp: \texttt{line\_out[127:0]} phục vụ Write-Back và \texttt{word\_out[31:0]} qua MUX 4-sang-1 trả về CPU (Hình~\ref{fig:data_array_block}, Bảng~\ref{tab:data_array_ports}, Đoạn mã~\ref{lst:data_array}).
+
+\begin{figure}[H]
+\centering
+\caption{Kiến trúc ghi đa chế độ và hai cổng đọc song song trong \texttt{rtl/data\_array.v}}
+\label{fig:data_array_block}
+\begin{tikzpicture}[scale=0.84, transform shape]
+    \node[logicbox, minimum width=6.4cm, minimum height=0.84cm] (wctrl) at (3.6, 4.65)
+        {\texttt{line\_we=1}: ghi trọn dòng 128b (\texttt{line\_in})\\
+         \texttt{word\_we=1}: ghi lát cắt 32b (\texttt{word\_in})};
+    \draw[ctrlline] (wctrl.south) -- (3.6, 3.60);
+
+    \node[font=\sffamily\bfseries\footnotesize, text=blue!85!black] at (3.6, 3.24)
+        {\texttt{data\_mem[index]} (128-bit = 4 Words) \quad {\tiny [\texttt{clk}, \texttt{rst\_n}, \texttt{index[6:0]}]}};
+
+    \draw[thick, fill=yellow!20] (0.0, 2.05) rectangle (1.8, 2.85) node[midway, align=center, font=\ttfamily\scriptsize]{\textbf{W3}\\[-1pt]{\tiny [127:96]}};
+    \draw[thick, fill=yellow!20] (1.8, 2.05) rectangle (3.6, 2.85) node[midway, align=center, font=\ttfamily\scriptsize]{\textbf{W2}\\[-1pt]{\tiny [95:64]}};
+    \draw[thick, fill=yellow!20] (3.6, 2.05) rectangle (5.4, 2.85) node[midway, align=center, font=\ttfamily\scriptsize]{\textbf{W1}\\[-1pt]{\tiny [63:32]}};
+    \draw[thick, fill=yellow!28] (5.4, 2.05) rectangle (7.2, 2.85) node[midway, align=center, font=\ttfamily\scriptsize]{\textbf{W0}\\[-1pt]{\tiny [31:0]}};
+
+    \node[muxpill, minimum width=2.8cm, minimum height=0.66cm] (mux4) at (3.2, 0.72) {MUX 4-sang-1};
+    \foreach \x/\dx in {0.9/-0.9, 2.7/-0.3, 4.5/0.3, 6.3/0.9} {
+        \draw[dataline] (\x, 2.05) -- (\x, 1.48) -| ($(mux4.north)+(\dx,0)$);
+    }
+    \draw[ctrlline] (-0.35, 0.72) -- node[above, font=\ttfamily\scriptsize, text=blue!80!black]{word\_idx[1:0]} (mux4.west);
+
+    \draw[dataline] (mux4.south) -- (3.2, -0.42)
+        node[below, font=\ttfamily\scriptsize, align=center]{\textbf{word\_out[31:0]} $\to$ CPU};
+    \draw[dataline] (7.2, 2.45) -- (7.95, 2.45) -- (7.95, -0.42)
+        node[below, font=\ttfamily\scriptsize, align=center]{\textbf{line\_out[127:0]} $\to$ Write-Back};
+\end{tikzpicture}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Giao diện cổng vào/ra của \texttt{rtl/data\_array.v}}
+\label{tab:data_array_ports}
+\footnotesize
+\renewcommand{\arraystretch}{1.20}
+\begin{tabularx}{\textwidth}{l c c X}
+\toprule
+\textbf{Cổng tín hiệu} & \textbf{Chiều} & \textbf{Độ rộng (bit)} & \textbf{Chức năng chính} \\
+\midrule
+\texttt{clk}, \texttt{rst\_n} & In & $1, 1$ & Xung nhịp đồng bộ cạnh lên và reset bất đồng bộ mức thấp. \\
+\texttt{index}, \texttt{word\_idx} & In & $7, 2$ & Chọn $1/128$ Sets và $1/4$ Words trong dòng dữ liệu. \\
+\texttt{line\_we}, \texttt{line\_in} & In & $1, 128$ & Ghi trọn dòng $128\text{-bit}$ khi nạp lại từ DRAM. \\
+\texttt{word\_we}, \texttt{word\_in} & In & $1, 32$ & Ghi chọn lọc $1$ Word $32\text{-bit}$ khi \textit{Write Hit}. \\
+\texttt{line\_out} & Out & $128$ & Xuất nguyên dòng $128\text{-bit}$ phục vụ ghi trả \textit{Write-Back} về DRAM. \\
+\texttt{word\_out} & Out & $32$ & Xuất đúng $1$ Word $32\text{-bit}$ qua bộ dồn kênh MUX 4-sang-1 trả về CPU. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{lstlisting}[style=verilogstyle, caption={Mạch ghi đa chế độ và đọc MUX 4-sang-1 trong \texttt{rtl/data\_array.v}}, label={lst:data_array}]
+always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+        for (i = 0; i < NUM_SETS; i = i + 1) data_mem[i] <= {LINE_WIDTH{1'b0}};
+    end else if (line_we) begin
+        data_mem[index] <= line_in;
+    end else if (word_we) begin
+        case (word_idx)
+            2'b00: data_mem[index][31:0]   <= word_in;
+            2'b01: data_mem[index][63:32]  <= word_in;
+            2'b10: data_mem[index][95:64]  <= word_in;
+            2'b11: data_mem[index][127:96] <= word_in;
+            default: ;
+        endcase
+    end
+end
+assign line_out = data_mem[index];
+assign word_out = (word_idx == 2'b00) ? line_out[31:0]   :
+                  (word_idx == 2'b01) ? line_out[63:32]  :
+                  (word_idx == 2'b10) ? line_out[95:64]  : line_out[127:96];
+\end{lstlisting}
+
+\subsection{Tích hợp đỉnh và các mạch tổ hợp đường dữ liệu trong \texttt{cache\_top.v}}
+Module \texttt{rtl/cache\_top.v} kết nối $6$ thực thể con (\texttt{u\_tag\_way0}, \texttt{u\_data\_way0}, \texttt{u\_tag\_way1}, \texttt{u\_data\_way1}, \texttt{u\_lru\_logic}, \texttt{u\_controller}) với giao diện CPU và DRAM như Bảng~\ref{tab:cache_top_ports} và Hình~\ref{fig:cache_top_arch}. Đồng thời, module tích hợp ba mạch tổ hợp trọng yếu (Đoạn mã~\ref{lst:cache_top}): (1) \textit{Mạch bảo vệ chỉ số} chọn \texttt{current\_index} và \texttt{current\_word\_idx} từ \texttt{cpu\_addr} khi \texttt{STATE\_IDLE} nhưng khóa chặt theo \texttt{latched\_addr} trong suốt quá trình xử lý để tránh lệch Set khi CPU dừng chờ; (2) \textit{Hai bộ so sánh Tag song song} xác định đồng thời \texttt{hit0}, \texttt{hit1}, \texttt{hit = hit0 || hit1} và \texttt{hit\_way = hit1} trong $1$ chu kỳ; (3) \textit{Đường Refill Bypass} kích hoạt bởi \texttt{sel\_refill\_data = 1} tại \texttt{STATE\_REFILL\_UPDATE}, trích trực tiếp Word $32\text{-bit}$ từ \texttt{refill\_line} ra \texttt{cpu\_rdata} song song với chu kỳ ghi SRAM \cite{hennessy_patterson_caqa}, giúp loại bỏ $1$ chu kỳ trễ phụ cho mọi lệnh Read Miss.
+
+\begin{table}[H]
+\centering
+\caption{Giao diện cổng của module đỉnh \texttt{rtl/cache\_top.v}}
+\label{tab:cache_top_ports}
+\footnotesize
+\renewcommand{\arraystretch}{1.20}
+\begin{tabularx}{\textwidth}{l l c c X}
+\toprule
+\textbf{Nhóm} & \textbf{Tín hiệu} & \textbf{Chiều} & \textbf{Bit} & \textbf{Mô tả chức năng} \\
+\midrule
+Hệ thống & \texttt{clk}, \texttt{rst\_n} & In & $1, 1$ & Xung nhịp hệ thống và Reset tích cực mức thấp. \\
+\midrule
+\multirow{3}{*}{Bus CPU}
+ & \texttt{cpu\_req}, \texttt{cpu\_we} & In & $1, 1$ & Yêu cầu truy cập từ CPU; \texttt{0}: Đọc, \texttt{1}: Ghi. \\
+ & \texttt{cpu\_addr}, \texttt{cpu\_wdata} & In & $32, 32$ & Địa chỉ byte $32\text{-bit}$ và dữ liệu ghi $32\text{-bit}$. \\
+ & \texttt{cpu\_rdata}, \texttt{cpu\_ready} & Out & $32, 1$ & Dữ liệu đọc trả về và xung báo hoàn tất (\texttt{0}: CPU stall). \\
+\midrule
+\multirow{3}{*}{Bus DRAM}
+ & \texttt{mem\_req}, \texttt{mem\_we} & Out & $1, 1$ & Yêu cầu giao dịch DRAM; \texttt{0}: Fetch, \texttt{1}: Write-Back. \\
+ & \texttt{mem\_addr}, \texttt{mem\_wdata} & Out & $32, 128$ & Địa chỉ khối $16\text{B}$-aligned và dòng bẩn ghi trả $128\text{-bit}$. \\
+ & \texttt{mem\_rdata}, \texttt{mem\_ready} & In & $128, 1$ & Dòng $128\text{-bit}$ nạp về từ DRAM và xung hoàn tất. \\
+\midrule
+Giám sát & \texttt{hit\_out}, \texttt{miss\_out}, \texttt{state\_out} & Out & $1, 1, 3$ & Tín hiệu debug đo Hit/Miss và quan sát trạng thái FSM. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\caption{Sơ đồ khối vi kiến trúc đỉnh \texttt{rtl/cache\_top.v}}
+\label{fig:cache_top_arch}
+\begin{tikzpicture}[scale=0.78, transform shape]
+    \node[regbox, minimum width=1.65cm, minimum height=2.6cm] (cpu) at (0, 2.8)
+        {\textbf{CPU}\\[2pt]{\tiny req, we}\\{\tiny addr[31:0]}\\{\tiny wdata}\\{\tiny rdata}\\{\tiny ready}};
+
+    \node[muxpill, minimum width=0.68cm, minimum height=1.45cm] (amux) at (2.25, 3.35)
+        {M\\u\\x};
+    \node[font=\sffamily\tiny, text=red!80!black, above] at (amux.north) {Addr Prot.};
+
+    \node[membox, minimum width=2.45cm, minimum height=1.05cm] (tag0) at (5.05, 4.85)
+        {\textbf{\texttt{u\_tag\_way0}}\\{\tiny 128 $\times$ (21b+V+D)}};
+    \node[membox, minimum width=2.45cm, minimum height=1.05cm] (dat0) at (5.05, 3.40)
+        {\textbf{\texttt{u\_data\_way0}}\\{\tiny 128 $\times$ 128b (2KB)}};
+
+    \node[membox, minimum width=2.45cm, minimum height=1.05cm] (tag1) at (5.05, 1.85)
+        {\textbf{\texttt{u\_tag\_way1}}\\{\tiny 128 $\times$ (21b+V+D)}};
+    \node[membox, minimum width=2.45cm, minimum height=1.05cm] (dat1) at (5.05, 0.40)
+        {\textbf{\texttt{u\_data\_way1}}\\{\tiny 128 $\times$ 128b (2KB)}};
+
+    \node[logicbox, minimum width=1.65cm, minimum height=0.86cm] (cmp0) at (8.25, 4.85)
+        {\textbf{CMP 0}\\{\tiny valid0 \&\& ==}};
+    \node[logicbox, minimum width=1.65cm, minimum height=0.86cm] (cmp1) at (8.25, 1.85)
+        {\textbf{CMP 1}\\{\tiny valid1 \&\& ==}};
+
+    \node[logicbox, minimum width=1.80cm, minimum height=0.90cm] (hitblk) at (11.20, 4.85)
+        {\textbf{Hit Logic}\\{\tiny hit = hit0||hit1}\\{\tiny hit\_way = hit1}};
+
+    \node[muxpill, minimum width=0.62cm, minimum height=1.22cm] (hmux) at (8.25, 3.30)
+        {M\\u\\x};
+    \node[font=\sffamily\tiny, text=red!80!black, above] at (hmux.north) {Hit Mux};
+
+    \node[muxpill, minimum width=0.68cm, minimum height=1.35cm] (bmux) at (11.65, 2.75)
+        {M\\u\\x};
+    \node[font=\sffamily\tiny, text=red!80!black, above] at (bmux.north) {Bypass};
+
+    \node[regbox, minimum width=2.45cm, minimum height=0.95cm] (lru) at (5.05, -1.05)
+        {\textbf{\texttt{u\_lru\_logic}}\\{\tiny 128b True LRU}};
+
+    \node[ctrloval, minimum width=3.15cm, minimum height=1.25cm] (ctrl) at (10.15, -1.05)
+        {\textbf{\texttt{u\_controller}}\\FSM 5 trạng thái\\{\tiny latched\_addr, refill\_line}};
+
+    \node[membox, minimum width=1.95cm, minimum height=1.45cm] (dram) at (14.45, -1.05)
+        {\textbf{DRAM}\\{\tiny 128-bit Bus}\\{\tiny mem\_req/we}\\{\tiny mem\_ready}};
+
+    \draw[dataline] ($(cpu.east)+(0,0.75)$) -- ($(amux.west)+(0,0.2)$);
+    \draw[dataline] (amux.east) -- ++(0.45,0) coordinate (idxbus);
+    \draw[dataline] (idxbus) |- (tag0.west);
+    \draw[dataline] (idxbus) |- (dat0.west);
+    \draw[dataline] (idxbus) |- (tag1.west);
+    \draw[dataline] (idxbus) |- (dat1.west);
+    \draw[dataline] (idxbus) |- (lru.west);
+    \node[font=\ttfamily\tiny, rotate=90, fill=white, inner sep=1pt] at ($(idxbus)+(-0.22,0.75)$) {current\_index};
+
+    \draw[dataline] (tag0.east) -- (cmp0.west);
+    \draw[dataline] (tag1.east) -- (cmp1.west);
+    \draw[dataline] (cmp0.east) -- node[above, font=\ttfamily\tiny]{hit0} (hitblk.west);
+    \draw[dataline] (cmp1.east) -- node[above, font=\ttfamily\tiny]{hit1} (9.75, 1.85) |- ($(hitblk.west)+(0,-0.22)$);
+
+    \draw[dataline] (dat0.east) -- ($(hmux.west)+(0,0.22)$);
+    \draw[dataline] (dat1.east) -| (7.05, 0.40) |- ($(hmux.west)+(0,-0.22)$);
+    \draw[dataline] (hmux.east) -- ++(0.4,0) |- node[pos=0.72, above, font=\ttfamily\tiny]{hit\_rdata} ($(bmux.west)+(0,0.3)$);
+    \draw[dataline] (bmux.east) -- ++(1.9,0) node[right, font=\ttfamily\scriptsize, align=left]{\textbf{cpu\_rdata}\\[-1pt]{\tiny (32-bit)}};
+
+    \draw[ctrlline] ($(ctrl.south)+(-0.6,0)$) -- ++(0,-0.32) -| (amux.south);
+    \node[font=\ttfamily\tiny, text=blue!85!black, fill=white, inner sep=1pt] at (5.8, -1.98) {latched\_addr, state\_out};
+
+    \draw[ctrlline] ($(ctrl.north)+(-0.05,0)$) |- ($(bmux.west)+(0,-0.32)$);
+    \node[font=\ttfamily\tiny, text=blue!85!black, fill=white, inner sep=1pt, align=center] at (10.10, 0.92) {refill\_line\\$\to$ refill\_rdata};
+
+    \draw[ctrlline] ($(ctrl.north)+(0.95,0)$) -- ++(0, 0.95) -| (bmux.south);
+    \node[font=\ttfamily\tiny, text=blue!85!black, fill=white, inner sep=1pt, anchor=west] at (11.15, 0.25) {sel\_refill\_data};
+
+    \draw[ctrlline] (hitblk.east) -- (12.95, 4.85) |- ($(ctrl.east)+(0,0.38)$);
+    \node[font=\ttfamily\tiny, text=blue!85!black, rotate=90, anchor=south] at (12.90, 1.25) {hit, hit\_way};
+
+    \draw[ctrlline, <->] (lru.east) -- (ctrl.west);
+    \draw[ctrlline, <->] (ctrl.east) -- (dram.west);
+    \draw[ctrlline] (cpu.south) -- ++(0,-3.85) -| ($(ctrl.south)+(0.25,0)$);
+    \node[font=\ttfamily\tiny, text=blue!85!black, below] at (1.15, -2.35) {cpu\_req/we};
+\end{tikzpicture}
+\end{figure}
+
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[style=verilogstyle, caption={Mạch tổ hợp bảo vệ chỉ số, so sánh Tag và Refill Bypass trong \texttt{rtl/cache\_top.v}}, label={lst:cache_top}]
+// 1. Bao ve chi so Set va Word
+wire [INDEX_WIDTH-1:0] current_index = (state_out == `STATE_IDLE) ?
+    cpu_addr[`INDEX_MSB:`INDEX_LSB] : latched_addr[`INDEX_MSB:`INDEX_LSB];
+wire [WORD_SEL_WIDTH-1:0] current_word_idx =
+    (state_out == `STATE_IDLE) ? cpu_addr[`WORD_SEL_MSB:`WORD_SEL_LSB]
+                               : latched_addr[`WORD_SEL_MSB:`WORD_SEL_LSB];
+
+// 2. So sanh Tag song song tren 2 Way
+wire [TAG_WIDTH-1:0] req_tag = latched_addr[`TAG_MSB:`TAG_LSB];
+wire hit0 = valid0 && (tag0 == req_tag);
+wire hit1 = valid1 && (tag1 == req_tag);
+wire hit  = hit0 || hit1;
+wire hit_way = hit1;
+
+// 3. Read Hit MUX va Refill Bypass
+wire [DATA_WIDTH-1:0] hit_rdata = (hit0) ? word_out0 : word_out1;
+assign cpu_rdata = (sel_refill_data) ? refill_rdata : hit_rdata;
+\end{lstlisting}
+\end{minipage}
+
+\section{Thiết kế bộ điều khiển Cache FSM 5 trạng thái}
+\label{sec:controller}
+
+\subsection{Giao diện điều phối và sơ đồ chuyển trạng thái FSM}
+Module \texttt{rtl/cache\_controller.v} đóng vai trò trung tâm điều phối toàn bộ hoạt động Cache thông qua $8$ nhóm cổng tín hiệu (Bảng~\ref{tab:ctrl_ports}) và máy trạng thái hữu hạn $5$ trạng thái mã hóa trên $3\,\text{bit}$ (Bảng~\ref{tab:fsm_encoding}, Hình~\ref{fig:fsm_diagram}). Các mã chưa dùng (\texttt{3'b101..3'b111}) tự hồi phục về \texttt{STATE\_IDLE} qua nhánh \texttt{default}. Bên trong controller, $7$ thanh ghi chốt đồng bộ giữ ổn định yêu cầu CPU (\texttt{latched\_addr}, \texttt{latched\_wdata}, \texttt{latched\_we}), thông tin nạn nhân (\texttt{latched\_victim\_way}, \texttt{latched\_victim\_tag}, \texttt{latched\_victim\_data}) và khối dữ liệu đọc từ DRAM (\texttt{latched\_mem\_rdata}).
+
+\begin{table}[H]
+\centering
+\caption{Giao diện cổng của \texttt{rtl/cache\_controller.v}}
+\label{tab:ctrl_ports}
+\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}p{4.5cm} c c X}
+\toprule
+\textbf{Nhóm} & \textbf{Tín hiệu chính} & \textbf{Chiều} & \textbf{Bit} & \textbf{Vai trò điều phối} \\
+\midrule
+Hệ thống & \texttt{clk}, \texttt{rst\_n} & In & $1, 1$ & Xung nhịp đồng bộ và reset bất đồng bộ mức thấp. \\
+CPU & \texttt{cpu\_req}, \texttt{cpu\_we}, \texttt{cpu\_addr}, \texttt{cpu\_wdata}, \texttt{cpu\_ready} & In/Out & $1,1,32,32,1$ & Nhận yêu cầu CPU và báo hoàn tất qua \texttt{cpu\_ready}. \\
+Datapath & \texttt{hit}, \texttt{hit\_way}, \texttt{valid0/1}, \texttt{dirty0/1}, \texttt{tag0/1}, \texttt{line\_out0/1}, \texttt{victim\_way} & In & $1..128$ & Đánh giá Hit/Miss, kiểm tra \texttt{victim\_dirty} và đọc dòng nạn nhân. \\
+DRAM & \texttt{mem\_req}, \texttt{mem\_we}, \texttt{mem\_addr}, \texttt{mem\_wdata}, \texttt{mem\_rdata}, \texttt{mem\_ready} & Out/In & $1..128$ & Phát lệnh $128\text{-bit}$ xuống DRAM và nhận \texttt{mem\_rdata}, \texttt{mem\_ready}. \\
+Nội bộ & \texttt{latched\_addr/wdata/we}, \texttt{refill\_line}, \texttt{sel\_refill\_data} & Out & $1..128$ & Khóa địa chỉ, cấp dòng nạp và kích hoạt Refill Bypass. \\
+Ghi SRAM & \texttt{tag\_we0/1}, \texttt{dirty\_we0/1}, \texttt{dirty\_in0/1}, \texttt{line\_we0/1}, \texttt{word\_we0/1} & Out & $1$/cổng & Phát xung cho phép ghi Tag, Dirty, dòng $128\text{-bit}$ hoặc Word $32\text{-bit}$. \\
+LRU & \texttt{lru\_update}, \texttt{lru\_access\_way} & Out & $1, 1$ & Yêu cầu lật bit LRU theo Way vừa truy cập. \\
+Giám sát & \texttt{fsm\_state} & Out & $3$ & Xuất mã trạng thái hiện hành ra \texttt{cache\_top}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Mã hóa và hoạt động của 5 trạng thái FSM trong \texttt{cache\_controller.v}}
+\label{tab:fsm_encoding}
+\footnotesize
+\renewcommand{\arraystretch}{1.20}
+\begin{tabularx}{\textwidth}{l c >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tên trạng thái} & \textbf{Mã 3-bit} & \textbf{Tác vụ chính} & \textbf{Điều kiện chuyển tiếp} \\
+\midrule
+\texttt{STATE\_IDLE} & \texttt{3'b000} & Nghỉ; chờ \texttt{cpu\_req = 1} và chốt \texttt{cpu\_addr}, \texttt{cpu\_wdata}, \texttt{cpu\_we}. & Giữ nguyên nếu \texttt{cpu\_req = 0}; sang \texttt{COMPARE\_TAG} nếu \texttt{cpu\_req = 1}. \\
+\texttt{STATE\_COMPARE\_TAG} & \texttt{3'b001} & Kiểm tra \texttt{hit} trong $1$ chu kỳ; nếu Hit thì trả CPU và cập nhật SRAM/LRU; nếu Miss thì chốt Victim. & Về \texttt{IDLE} nếu \texttt{hit=1}; sang \texttt{WRITE\_BACK} nếu Miss \& \texttt{victim\_dirty=1}; sang \texttt{FETCH\_MEM} nếu Miss \& \texttt{victim\_dirty=0}. \\
+\texttt{STATE\_WRITE\_BACK} & \texttt{3'b010} & Xuất \texttt{mem\_req = \textasciitilde{}mem\_ready}, \texttt{mem\_we = 1} ghi trả dòng bẩn $128\text{-bit}$ về DRAM. & Giữ nguyên khi \texttt{mem\_ready = 0}; sang \texttt{FETCH\_MEM} khi \texttt{mem\_ready = 1}. \\
+\texttt{STATE\_FETCH\_MEM} & \texttt{3'b011} & Xuất \texttt{mem\_req = \textasciitilde{}mem\_ready}, \texttt{mem\_we = 0} đọc dòng $128\text{-bit}$ từ DRAM, chốt \texttt{latched\_mem\_rdata}. & Giữ nguyên khi \texttt{mem\_ready = 0}; sang \texttt{REFILL\_UPDATE} khi \texttt{mem\_ready = 1}. \\
+\texttt{STATE\_REFILL\_UPDATE} & \texttt{3'b100} & Ghi dòng nạp hoặc \texttt{merged\_line} vào Victim Way, cập nhật Tag/Valid/Dirty/LRU, bật \texttt{cpu\_ready = 1}. & Tự động quay về \texttt{STATE\_IDLE} ở chu kỳ kế tiếp. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\caption{Sơ đồ chuyển trạng thái FSM trong \texttt{rtl/cache\_controller.v}}
+\label{fig:fsm_diagram}
+\begin{tikzpicture}[>=Stealth, scale=0.82, transform shape,
+    fsmnode/.style={draw=black!85, rounded corners=6pt, align=center, minimum width=3.4cm, minimum height=1.12cm, line width=0.9pt, font=\sffamily\footnotesize}]
+
+    \node[fsmnode, fill=gray!12] (idle) at (0, 4.0) {\textbf{\texttt{STATE\_IDLE}}\\[-1pt]{\scriptsize (\texttt{3'b000}) Chờ CPU}};
+    \node[fsmnode, fill=blue!12] (cmp) at (0, 1.4) {\textbf{\texttt{STATE\_COMPARE\_TAG}}\\[-1pt]{\scriptsize (\texttt{3'b001}) So sánh Tag}};
+    \node[fsmnode, fill=red!12] (wb) at (7.0, 1.4) {\textbf{\texttt{STATE\_WRITE\_BACK}}\\[-1pt]{\scriptsize (\texttt{3'b010}) Ghi trả DRAM}};
+    \node[fsmnode, fill=orange!15] (fetch) at (7.0, -1.7) {\textbf{\texttt{STATE\_FETCH\_MEM}}\\[-1pt]{\scriptsize (\texttt{3'b011}) Đọc từ DRAM}};
+    \node[fsmnode, fill=green!14] (refill) at (0, -1.7) {\textbf{\texttt{STATE\_REFILL\_UPDATE}}\\[-1pt]{\scriptsize (\texttt{3'b100}) Nạp Cache \& Trả CPU}};
+
+    \draw[->, thick] (-2.7, 4.0) -- node[above, font=\scriptsize]{\texttt{!rst\_n}} (idle.west);
+    \draw[->, thick] (idle.north) .. controls +(0.8, 0.9) and +(-0.8, 0.9) .. node[above, font=\scriptsize]{\texttt{cpu\_req = 0}} (idle.north);
+    \draw[->, thick] (wb.east) .. controls +(1.1, 0.8) and +(1.1, -0.8) .. node[right, font=\scriptsize]{\texttt{!mem\_ready}} (wb.east);
+    \draw[->, thick] (fetch.east) .. controls +(1.1, 0.8) and +(1.1, -0.8) .. node[right, font=\scriptsize]{\texttt{!mem\_ready}} (fetch.east);
+
+    \draw[->, thick, blue!75!black] ($(idle.south)+(-0.45,0)$) -- node[left, font=\scriptsize]{\texttt{cpu\_req = 1}} ($(cmp.north)+(-0.45,0)$);
+    \draw[->, thick, green!50!black] ($(cmp.north)+(0.45,0)$) -- node[right, font=\scriptsize]{\texttt{hit = 1}} ($(idle.south)+(0.45,0)$);
+    \draw[->, thick, red!75!black] (cmp.east) -- node[above, font=\scriptsize, align=center]{\texttt{!hit \&\&}\\\texttt{victim\_dirty}} (wb.west);
+    \draw[->, thick, orange!80!black] (cmp.south east) -- node[sloped, above, font=\scriptsize]{\texttt{!hit \&\& !victim\_dirty}} (fetch.north west);
+    \draw[->, thick, red!75!black] (wb.south) -- node[right, font=\scriptsize]{\texttt{mem\_ready = 1}} (fetch.north);
+    \draw[->, thick, orange!80!black] (fetch.west) -- node[above, font=\scriptsize]{\texttt{mem\_ready = 1}} (refill.east);
+    \draw[->, thick, green!50!black] (refill.west) -| (-3.0, 2.7) |- ($(idle.west)+(0,-0.28)$)
+        node[pos=0.18, left, font=\scriptsize, align=right]{Luôn về \texttt{IDLE}\\(sau 1 chu kỳ)};
+\end{tikzpicture}
+\end{figure}
+
+\subsection{Cơ chế xử lý Hit/Miss, mạch trộn từ Write-Allocate và định thời chu kỳ}
+Tại \texttt{STATE\_COMPARE\_TAG}, khi \texttt{hit == 1}, controller hoàn tất giao dịch trong $1$ chu kỳ (Bảng~\ref{tab:hit_handling}). Khi \texttt{hit == 0}, biểu thức \texttt{victim\_dirty = (victim\_way == 0) ? (valid0 \&\& dirty0) : (valid1 \&\& dirty1)} quyết định có chạy pha ghi trả hay không. Địa chỉ Write-Back được tái tạo bằng phép ghép \texttt{\{latched\_victim\_tag, latched\_addr[10:4], 4'b0000\}}, còn địa chỉ Fetch là \texttt{\{latched\_addr[31:4], 4'b0000\}}. Khi nạp dòng tại \texttt{STATE\_REFILL\_UPDATE} (Bảng~\ref{tab:miss_handling}), mạch tổ hợp \texttt{merged\_line} (Hình~\ref{fig:word_merge}, Đoạn mã~\ref{lst:word_merge}) trộn ngay Word $32\text{-bit}$ mới vào đúng vị trí \texttt{latched\_addr[3:2]} trong khối $128\text{-bit}$ đọc từ DRAM đối với Write Miss, giữ nguyên $3$ Word lân cận mà không phát sinh thêm chu kỳ.
+
+\begin{table}[H]
+\centering
+\caption{Xử lý Read Hit và Write Hit trong \texttt{cache\_controller.v}}
+\label{tab:hit_handling}
+\footnotesize
+\renewcommand{\arraystretch}{1.20}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tiêu chí} & \textbf{Read Hit (\texttt{hit == 1, latched\_we == 0})} & \textbf{Write Hit (\texttt{hit == 1, latched\_we == 1})} \\
+\midrule
+Chuyển trạng thái & \texttt{COMPARE\_TAG} $\to$ \texttt{IDLE} trong $1$ chu kỳ. & \texttt{COMPARE\_TAG} $\to$ \texttt{IDLE} trong $1$ chu kỳ. \\
+Thao tác SRAM & Đọc Word $32\text{-bit}$ qua MUX với \texttt{sel\_refill\_data = 0} ra \texttt{cpu\_rdata}. & Bật \texttt{word\_we0/1 = 1} tại Way trúng để ghi đè Word $32\text{-bit}$ mới. \\
+Cờ \texttt{Dirty} & Giữ nguyên (\texttt{dirty\_we = 0}). & Bật \texttt{dirty\_we = 1, dirty\_in = 1} (chính sách Write-Back). \\
+Tương tác DRAM & Không truy cập (\texttt{mem\_req = 0}). & Không ghi về DRAM (\texttt{mem\_req = 0}). \\
+Cập nhật LRU & Bật \texttt{lru\_update = 1}, \texttt{lru\_access\_way = hit\_way}. & Bật \texttt{lru\_update = 1}, \texttt{lru\_access\_way = hit\_way}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Xử lý Read Miss và Write Miss tại \texttt{STATE\_REFILL\_UPDATE}}
+\label{tab:miss_handling}
+\footnotesize
+\renewcommand{\arraystretch}{1.20}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tiêu chí} & \textbf{Read Miss (\texttt{latched\_we == 0})} & \textbf{Write Miss (\texttt{latched\_we == 1})} \\
+\midrule
+Dữ liệu ghi SRAM & Ghi nguyên vẹn \texttt{refill\_line = latched\_mem\_rdata} (\texttt{line\_we = 1}). & Ghi khối đã trộn \texttt{refill\_line = merged\_line} (\texttt{line\_we = 1}). \\
+Cờ \texttt{Valid} \& \texttt{Dirty} & \texttt{tag\_we = 1} (\texttt{Valid=1}), \texttt{dirty\_we = 1}, \texttt{dirty\_in = 0}. & \texttt{tag\_we = 1} (\texttt{Valid=1}), \texttt{dirty\_we = 1}, \texttt{dirty\_in = 1}. \\
+Phản hồi CPU & Bật \texttt{sel\_refill\_data = 1} xuất Word ra \texttt{cpu\_rdata}, \texttt{cpu\_ready = 1}. & Bật \texttt{cpu\_ready = 1} báo hoàn tất lệnh ghi. \\
+Cập nhật LRU & \texttt{lru\_update = 1}, \texttt{lru\_access\_way = latched\_victim\_way}. & \texttt{lru\_update = 1}, \texttt{lru\_access\_way = latched\_victim\_way}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\caption{Nguyên lý trộn từ \texttt{merged\_line} khi \texttt{latched\_addr[3:2] = 2'b00}}
+\label{fig:word_merge}
+\begin{tikzpicture}[scale=0.90, transform shape]
+    \node[font=\sffamily\bfseries\footnotesize] at (0, 2.55) {\texttt{latched\_mem\_rdata} (128-bit đọc từ DRAM)};
+    \draw[thick, fill=cyan!14] (-4.4, 1.55) rectangle (-2.2, 2.20) node[midway, font=\ttfamily\scriptsize]{W3 [127:96]};
+    \draw[thick, fill=cyan!14] (-2.2, 1.55) rectangle (0.0,  2.20) node[midway, font=\ttfamily\scriptsize]{W2 [95:64]};
+    \draw[thick, fill=cyan!14] (0.0,  1.55) rectangle (2.2,  2.20) node[midway, font=\ttfamily\scriptsize]{W1 [63:32]};
+    \draw[thick, fill=gray!18] (2.2,  1.55) rectangle (4.4,  2.20) node[midway, font=\ttfamily\scriptsize]{W0 [31:0]};
+
+    \node[regbox, minimum width=2.8cm, minimum height=0.65cm, fill=orange!18] (wdata) at (3.3, 0.45)
+        {\texttt{latched\_wdata} (32-bit)};
+    \node[font=\ttfamily\scriptsize, text=blue!80!black, fill=white, inner sep=2pt] at (-1.5, 2.95)
+        {Chọn vị trí theo \texttt{latched\_addr[3:2] = 2'b00}};
+
+    \draw[->, thick, red!75!black] (wdata.south) -- (3.3, -0.35);
+    \draw[->, thick] (-3.3, 1.55) -- (-3.3, -0.35);
+    \draw[->, thick] (-1.1, 1.55) -- (-1.1, -0.35);
+    \draw[->, thick] (1.1,  1.55) -- (1.1,  -0.35);
+
+    \draw[thick, fill=cyan!14] (-4.4, -1.00) rectangle (-2.2, -0.35) node[midway, font=\ttfamily\scriptsize]{W3 (giữ)};
+    \draw[thick, fill=cyan!14] (-2.2, -1.00) rectangle (0.0,  -0.35) node[midway, font=\ttfamily\scriptsize]{W2 (giữ)};
+    \draw[thick, fill=cyan!14] (0.0,  -1.00) rectangle (2.2,  -0.35) node[midway, font=\ttfamily\scriptsize]{W1 (giữ)};
+    \draw[thick, fill=orange!25] (2.2,-1.00) rectangle (4.4, -0.35) node[midway, font=\ttfamily\scriptsize]{\textbf{W0 mới}};
+
+    \node[font=\sffamily\bfseries\footnotesize] at (0, -1.35)
+        {\texttt{merged\_line} $\to$ Nạp vào SRAM và bật \texttt{Dirty = 1}};
+\end{tikzpicture}
+\end{figure}
+
+\begin{lstlisting}[style=verilogstyle, caption={Mạch tổ hợp trộn từ Write-Allocate trong \texttt{rtl/cache\_controller.v}}, label={lst:word_merge}]
+reg [LINE_WIDTH-1:0] merged_line;
+always @(*) begin
+    merged_line = latched_mem_rdata;
+    case (latched_addr[`WORD_SEL_MSB:`WORD_SEL_LSB])
+        2'b00: merged_line[31:0]   = latched_wdata;
+        2'b01: merged_line[63:32]  = latched_wdata;
+        2'b10: merged_line[95:64]  = latched_wdata;
+        2'b11: merged_line[127:96] = latched_wdata;
+        default: ;
+    endcase
+end
+\end{lstlisting}
+
+Với cấu hình DRAM có $\texttt{LATENCY\_CYCLES} = 6$, mỗi pha truy cập bộ nhớ (\texttt{STATE\_WRITE\_BACK} hoặc \texttt{STATE\_FETCH\_MEM}) kéo dài đúng $8$ chu kỳ ($1$ chu kỳ phát yêu cầu, $1$ chu kỳ DRAM chốt lệnh, $5$ chu kỳ đếm tăng từ $1$ lên $6$, và $1$ chu kỳ trả \texttt{mem\_ready = 1}). Tổng độ trễ quan sát từ phía CPU được tổng hợp trong Bảng~\ref{tab:cycle_timing}. Tại cả hai trạng thái giao tiếp DRAM, bộ điều khiển dùng phương trình \texttt{mem\_req = \textasciitilde{}mem\_ready} để hạ ngay tín hiệu yêu cầu khi DRAM vừa phát xung hoàn tất, tạo thành lớp bảo vệ thứ nhất của cơ chế bắt tay chống giao dịch ảo.
+
+\begin{table}[H]
+\centering
+\caption{Phân bổ độ trễ chu kỳ CPU theo đường đi FSM}
+\label{tab:cycle_timing}
+\footnotesize
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}X c}
+\toprule
+\textbf{Loại truy cập} & \textbf{Đường đi FSM} & \textbf{Phân bổ từng giai đoạn} & \textbf{Tổng độ trễ} \\
+\midrule
+\textbf{Read / Write Hit} & \texttt{IDLE $\to$ COMPARE\_TAG $\to$ IDLE} & \texttt{COMPARE\_TAG} ($1$) & \textbf{1 chu kỳ} ($0$ stall) \\
+\textbf{Clean Miss} & \texttt{IDLE $\to$ COMPARE\_TAG $\to$ FETCH\_MEM $\to$ REFILL\_UPDATE $\to$ IDLE} & \texttt{COMPARE\_TAG} ($1$) + \texttt{FETCH\_MEM} ($8$) + \texttt{REFILL\_UPDATE} ($1$) & \textbf{10 chu kỳ} ($9$ stall) \\
+\textbf{Dirty Miss} & \texttt{IDLE $\to$ COMPARE\_TAG $\to$ WRITE\_BACK $\to$ FETCH\_MEM $\to$ REFILL\_UPDATE $\to$ IDLE} & \texttt{COMPARE\_TAG} ($1$) + \texttt{WRITE\_BACK} ($8$) + \texttt{FETCH\_MEM} ($8$) + \texttt{REFILL\_UPDATE} ($1$) & \textbf{18 chu kỳ} ($17$ stall) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Thiết kế thuật toán thay thế, mô hình DRAM và hệ thống đối chứng}
+\label{sec:lru_dram}
+
+\subsection{Khối thuật toán thay thế True LRU (\texttt{rtl/lru\_logic.v})}
+Trên kiến trúc 2-Way Set-Associative, thứ tự thời gian giữa Way 0 và Way 1 trong mỗi tập hợp chỉ có hai trạng thái đối xứng nên thuật toán True LRU chỉ cần $1\,\text{bit/Set}$ (\texttt{lru\_mem[0:127]}, tổng $128\,\text{bit}$). Quy ước: \texttt{lru\_bit == 0} chỉ định Way 0 là LRU (Way 1 là MRU) và ngược lại. Khi \texttt{lru\_update = 1} tại cạnh lên \texttt{clk} (khi Hit hoặc hoàn tất Refill), mạch tuần tự gán \texttt{lru\_mem[index] <= \textasciitilde{}access\_way}. Phía chọn nạn nhân dùng mạch tổ hợp $3$ mức ưu tiên: (1) chọn Way 0 nếu \texttt{!valid0}; (2) chọn Way 1 nếu \texttt{!valid1}; (3) chỉ dùng \texttt{lru\_bit} khi cả hai Way đã đầy, giúp tránh trục xuất nhầm dòng hợp lệ khi Set còn trống (Hình~\ref{fig:lru_block}, Hình~\ref{fig:lru_comb_flow}, Bảng~\ref{tab:lru_ports}, Đoạn mã~\ref{lst:lru_logic}).
+
+\begin{figure}[H]
+\centering
+\caption{Sơ đồ khối giao diện \texttt{rtl/lru\_logic.v}}
+\label{fig:lru_block}
+\begin{tikzpicture}[>=Stealth,
+    moduleblock/.style={draw=black!85, rounded corners=3pt, align=center, minimum width=4.6cm, line width=0.85pt, font=\sffamily\small}]
+
+    \draw[dashed, draw=black!55, rounded corners=4pt, line width=0.8pt, fill=gray!4]
+        (-2.35,-2.35) rectangle (2.95,2.70);
+
+    \node[moduleblock, fill=blue!10, minimum height=1.50cm] (seq) at (0.4, 1.75)
+        {\textbf{Logic cập nhật trạng thái}};
+    \node[moduleblock, fill=green!10, minimum height=1.00cm] (mem) at (0.4, 0.0)
+        {\textbf{Mảng thanh ghi LRU}\\{\footnotesize ($128 \times 1\text{-bit}$)}};
+    \node[moduleblock, fill=orange!12, minimum height=1.05cm] (comb) at (0.4, -1.65)
+        {\textbf{Logic chọn Victim Way}};
+
+    \node[anchor=east, font=\ttfamily\footnotesize] at (-2.75, 2.30) {clk};
+    \node[anchor=east, font=\ttfamily\footnotesize] at (-2.75, 1.98) {rst\_n};
+    \node[anchor=east, font=\ttfamily\footnotesize] at (-2.75, 1.66) {lru\_update};
+    \node[anchor=east, font=\ttfamily\footnotesize] at (-2.75, 1.34) {access\_way};
+    \node[anchor=east, font=\ttfamily\footnotesize] at (-2.75, 0.0)  {index[6:0]};
+    \node[anchor=east, font=\ttfamily\footnotesize] at (-2.75,-1.40) {valid0};
+    \node[anchor=east, font=\ttfamily\footnotesize] at (-2.75,-1.88) {valid1};
+
+    \node[anchor=west, font=\ttfamily\footnotesize] at (3.45,-0.82) {lru\_bit};
+    \node[anchor=west, font=\ttfamily\footnotesize] at (3.45,-1.65) {victim\_way};
+
+    \draw[thick] (-2.70, 2.30) -- (-1.90, 2.30);
+    \draw[thick] (-1.90, 2.39) -- (-1.72, 2.30) -- (-1.90, 2.21);
+    \draw[thick] (-2.70, 1.98) -- (-2.00, 1.98);
+    \draw[thick, fill=white] (-1.95, 1.98) circle (0.05cm);
+    \draw[->, thick] (-2.70, 1.66) -- (-1.90, 1.66);
+    \draw[->, thick] (-2.70, 1.34) -- (-1.90, 1.34);
+
+    \draw[->, thick] (-2.70, 0.0) -- (-1.90, 0.0);
+    \draw[thick] (-2.56, -0.09) -- (-2.44, 0.09) node[above, font=\tiny, inner sep=1pt] {$7$};
+    \fill (-2.12, 0.0) circle (1.6pt);
+    \draw[->, thick] (-2.12, 0.0) |- (-1.90, 1.15);
+
+    \draw[->, thick] (-2.70, -1.40) -- (-1.90, -1.40);
+    \draw[->, thick] (-2.70, -1.88) -- (-1.90, -1.88);
+
+    \draw[->, thick] (seq.south) -- (mem.north);
+    \draw[->, thick] (mem.south) -- (comb.north) coordinate[midway] (lrubranch);
+    \fill (lrubranch) circle (1.6pt);
+    \draw[->, thick] (lrubranch) -- (3.40, -0.82);
+    \node[font=\ttfamily\footnotesize, left] at (lrubranch) {lru\_bit};
+    \draw[->, thick] (comb.east) -- (3.40, -1.65);
+\end{tikzpicture}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Giao diện cổng của \texttt{rtl/lru\_logic.v}}
+\label{tab:lru_ports}
+\footnotesize
+\renewcommand{\arraystretch}{1.20}
+\begin{tabularx}{\textwidth}{l c c X}
+\toprule
+\textbf{Cổng tín hiệu} & \textbf{Chiều} & \textbf{Độ rộng (bit)} & \textbf{Ý nghĩa và quy ước hoạt động} \\
+\midrule
+\texttt{clk}, \texttt{rst\_n} & In & $1, 1$ & Xung nhịp đồng bộ cạnh lên và reset bất đồng bộ mức thấp. \\
+\texttt{index} & In & $7$ & Chỉ số tập hợp \texttt{0..127} chọn bit \texttt{lru\_mem[index]}. \\
+\texttt{valid0}, \texttt{valid1} & In & $1, 1$ & Trạng thái hợp lệ hiện tại của Way 0 và Way 1 trong tập hợp. \\
+\texttt{lru\_update} & In & $1$ & Cho phép cập nhật bit LRU ($1$ chu kỳ khi Hit hoặc Refill). \\
+\texttt{access\_way} & In & $1$ & Chỉ định Way vừa truy cập (\texttt{0}: Way 0, \texttt{1}: Way 1). \\
+\texttt{lru\_bit}, \texttt{victim\_way} & Out & $1, 1$ & Bit LRU hiện hành và ngõ ra tổ hợp chọn đường nạn nhân. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\caption{Lưu đồ mạch tổ hợp 3 mức ưu tiên chọn đường nạn nhân \texttt{victim\_way}}
+\label{fig:lru_comb_flow}
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\footnotesize},
+    check/.style={diamond, aspect=2.1, draw=black!85, fill=blue!10, align=center, inner sep=1.5pt, line width=0.8pt},
+    result/.style={draw=black!85, rounded corners=3pt, align=center, fill=green!12, minimum width=2.8cm, minimum height=0.76cm, line width=0.8pt}]
+
+    \node[check] (c0) at (0, 1.8) {\texttt{valid0 == 0?}};
+    \node[check] (c1) at (0, 0.0) {\texttt{valid1 == 0?}};
+
+    \node[result] (r0) at (4.7, 1.8) {Chọn \texttt{victim\_way = 0}};
+    \node[result] (r1) at (4.7, 0.0) {Chọn \texttt{victim\_way = 1}};
+    \node[result, fill=orange!15] (rlru) at (4.7, -1.7) {Chọn \texttt{victim\_way = lru\_bit}};
+    \node[font=\ttfamily\scriptsize] (lin) at (4.7, -2.65) {lru\_bit};
+
+    \draw[->, thick, green!50!black] (c0.east) -- node[above, font=\scriptsize] {Có} (r0.west);
+    \draw[->, thick] (c0.south) -- node[right, font=\scriptsize] {Không} (c1.north);
+    \draw[->, thick, green!50!black] (c1.east) -- node[above, font=\scriptsize] {Có} (r1.west);
+    \draw[->, thick, orange!80!black] (c1.south) |- (rlru.west);
+    \node[font=\scriptsize, text=orange!80!black, anchor=north] at (1.15, -1.78) {Không (Set đầy)};
+    \draw[->, thick, orange!80!black] (lin.north) -- (rlru.south);
+\end{tikzpicture}
+\end{figure}
+
+\begin{lstlisting}[style=verilogstyle, caption={Mạch tuần tự và chọn nạn nhân 3 mức ưu tiên trong \texttt{rtl/lru\_logic.v}}, label={lst:lru_logic}]
+always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+        for (i = 0; i < NUM_SETS; i = i + 1) lru_mem[i] <= 1'b0;
+    end else if (lru_update) begin
+        lru_mem[index] <= (access_way == 1'b0) ? 1'b1 : 1'b0;
+    end
+end
+assign lru_bit = lru_mem[index];
+always @(*) begin
+    if (!valid0)      victim_way = 1'b0;
+    else if (!valid1) victim_way = 1'b1;
+    else              victim_way = lru_bit;
+end
+\end{lstlisting}
+
+\subsection{Mô hình hành vi bộ nhớ chính DRAM (\texttt{sim/main\_memory\_model.v})}
+Mô hình \texttt{sim/main\_memory\_model.v} giả lập bộ nhớ chính dung lượng $256\,\text{KB}$ (\texttt{MEM\_LINES = 16384} dòng $\times 128\text{-bit}$, giải mã qua \texttt{line\_idx = mem\_addr[17:4]}) với bộ đếm độ trễ tham số hóa \texttt{LATENCY\_CYCLES = 6} (Hình~\ref{fig:dram_pinout}, Bảng~\ref{tab:dram_ports}). Tại $t = 0$, khối \texttt{initial} tự động nạp dữ liệu mẫu có quy luật \texttt{32'h1000\_0000 | Addr} cho từng Word (không bị xóa khi \texttt{rst\_n = 0}) giúp testbench tính tức thời giá trị kỳ vọng. Khi rảnh (\texttt{!busy}), điều kiện khóa liên động \texttt{if (mem\_req \&\& !mem\_ready)} phối hợp với \texttt{mem\_req = \textasciitilde{}mem\_ready} phía Cache tạo thành cơ chế chống giao dịch ảo $2$ lớp, bảo đảm mỗi giao dịch DRAM diễn ra chính xác $8$ chu kỳ (Đoạn mã~\ref{lst:dram_fsm}, Bảng~\ref{tab:dram_8cycles}).
+
+\begin{figure}[H]
+\centering
+\caption[Giải mã địa chỉ dòng và sơ đồ khối 128-bit của \texttt{main\_memory\_model.v}]{Giải mã địa chỉ dòng và sơ đồ khối giao tiếp 128-bit của \texttt{sim/main\_memory\_model.v}}
+\label{fig:dram_pinout}
+\begin{tikzpicture}[scale=0.90, transform shape]
+    \node[draw=black!80, fill=gray!10, minimum width=2.3cm, minimum height=0.76cm, align=center, font=\scriptsize, line width=0.8pt]
+        (hi) at (-2.6, 0) {Không dùng\\[-1pt]\texttt{[31:18]}};
+    \node[draw=black!80, fill=blue!10, minimum width=3.2cm, minimum height=0.76cm, align=center, font=\scriptsize, line width=0.8pt]
+        (idx) at (0.3, 0) {\texttt{line\_idx} ($14\text{b}$)\\[-1pt]\texttt{[17:4]}};
+    \node[draw=black!80, fill=gray!10, minimum width=1.9cm, minimum height=0.76cm, align=center, font=\scriptsize, line width=0.8pt]
+        (off) at (3.0, 0) {Offset\\[-1pt]\texttt{[3:0]}};
+\end{tikzpicture}
+\par\vspace{0.55em}
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\footnotesize}, scale=0.88, transform shape]
+    \draw[draw=black!85, fill=blue!8, rounded corners=2pt, line width=0.9pt]
+        (-1.25,-1.85) rectangle (1.25,1.85);
+    \node[align=center] at (0, 0) {\texttt{main\_memory}\\[-1pt]\texttt{\_model}};
+
+    \node[anchor=east] at (-2.30, 1.50) {\texttt{clk}};
+    \draw[thick] (-2.25, 1.50) -- (-1.25, 1.50);
+    \draw[thick] (-1.25, 1.60) -- (-1.07, 1.50) -- (-1.25, 1.40);
+
+    \node[anchor=east] at (-2.30, 0.90) {\texttt{rst\_n}};
+    \draw[thick] (-2.25, 0.90) -- (-1.34, 0.90);
+    \draw[thick, fill=white] (-1.295, 0.90) circle (0.045cm);
+
+    \node[anchor=east] at (-2.30, 0.30) {\texttt{mem\_req}};
+    \draw[->, thick] (-2.25, 0.30) -- (-1.25, 0.30);
+
+    \node[anchor=east] at (-2.30, -0.30) {\texttt{mem\_we}};
+    \draw[->, thick] (-2.25, -0.30) -- (-1.25, -0.30);
+
+    \node[anchor=east] at (-2.30, -0.90) {\texttt{mem\_addr[31:0]}};
+    \draw[->, thick] (-2.25, -0.90) -- (-1.25, -0.90);
+    \draw[thick] (-1.82, -0.99) -- (-1.70, -0.81) node[above, font=\scriptsize, inner sep=1pt] {$32$};
+
+    \node[anchor=east] at (-2.30, -1.50) {\texttt{mem\_wdata[127:0]}};
+    \draw[->, thick] (-2.25, -1.50) -- (-1.25, -1.50);
+    \draw[thick] (-1.82, -1.59) -- (-1.70, -1.41) node[above, font=\scriptsize, inner sep=1pt] {$128$};
+
+    \draw[->, thick] (1.25, 0.60) -- (2.25, 0.60);
+    \draw[thick] (1.68, 0.51) -- (1.80, 0.69) node[above, font=\scriptsize, inner sep=1pt] {$128$};
+    \node[anchor=west] at (2.30, 0.60) {\texttt{mem\_rdata[127:0]}};
+
+    \draw[->, thick] (1.25, -0.60) -- (2.25, -0.60);
+    \node[anchor=west] at (2.30, -0.60) {\texttt{mem\_ready}};
+\end{tikzpicture}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Giao diện cổng của \texttt{sim/main\_memory\_model.v}}
+\label{tab:dram_ports}
+\footnotesize
+\renewcommand{\arraystretch}{1.20}
+\begin{tabularx}{\textwidth}{l c c X}
+\toprule
+\textbf{Cổng tín hiệu} & \textbf{Chiều} & \textbf{Độ rộng (bit)} & \textbf{Chức năng trong giao thức DRAM} \\
+\midrule
+\texttt{clk}, \texttt{rst\_n} & In & $1, 1$ & Xung nhịp đồng bộ và reset thanh ghi điều khiển (giữ nguyên \texttt{mem\_storage}). \\
+\texttt{mem\_req}, \texttt{mem\_we} & In & $1, 1$ & Yêu cầu truy cập và chế độ (\texttt{0}: đọc Refill, \texttt{1}: ghi Write-Back). \\
+\texttt{mem\_addr}, \texttt{mem\_wdata} & In & $32, 128$ & Địa chỉ khối $16\text{B}$-aligned (\texttt{[17:4]} làm \texttt{line\_idx}) và dòng bẩn ghi trả. \\
+\texttt{mem\_rdata}, \texttt{mem\_ready} & Out & $128, 1$ & Dòng $128\text{-bit}$ đọc ra và xung hoàn tất $1$ chu kỳ. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[style=verilogstyle, caption={Logic chốt yêu cầu, chống giao dịch ảo và đếm trễ trong \texttt{sim/main\_memory\_model.v}}, label={lst:dram_fsm}]
+always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+        latency_counter <= 4'd0; busy <= 1'b0; mem_ready <= 1'b0;
+    end else begin
+        mem_ready <= 1'b0;
+        if (!busy) begin
+            if (mem_req && !mem_ready) begin
+                busy <= 1'b1; latency_counter <= 4'd1;
+                latched_we <= mem_we; latched_line_idx <= line_idx; latched_wdata <= mem_wdata;
+            end
+        end else if (latency_counter < LATENCY_CYCLES) begin
+            latency_counter <= latency_counter + 1'b1;
+        end else begin
+            busy <= 1'b0; mem_ready <= 1'b1; latency_counter <= 4'd0;
+            if (latched_we) mem_storage[latched_line_idx] <= latched_wdata;
+            else            mem_rdata <= mem_storage[latched_line_idx];
+        end
+    end
+end
+\end{lstlisting}
+\end{minipage}
+
+\begin{table}[H]
+\centering
+\caption{Diễn biến 8 chu kỳ của một pha giao dịch DRAM với \texttt{LATENCY\_CYCLES = 6}}
+\label{tab:dram_8cycles}
+\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{c c c c X}
+\toprule
+\textbf{CK} & \textbf{\texttt{busy}} & \textbf{\texttt{cnt}} & \textbf{\texttt{ready}} & \textbf{Hoạt động tương ứng} \\
+\midrule
+1 & $0$ & $0$ & $0$ & FSM vào \texttt{WRITE\_BACK}/\texttt{FETCH\_MEM}, phát \texttt{mem\_req = 1}; DRAM rảnh. \\
+2 & $0 \to 1$ & $0 \to 1$ & $0$ & DRAM chốt lệnh khi \texttt{mem\_req \&\& !mem\_ready}, đặt \texttt{busy <= 1}. \\
+3--7 & $1$ & $1 \to 6$ & $0$ & Tăng bộ đếm độ trễ \texttt{latency\_counter} trong $5$ chu kỳ liên tiếp tới ngưỡng $6$. \\
+8 & $1 \to 0$ & $6 \to 0$ & $1$ & DRAM đọc/ghi \texttt{mem\_storage}, bật \texttt{mem\_ready = 1}; Cache hạ \texttt{mem\_req = 0} và chuyển trạng thái. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Các module RTL mở rộng phục vụ thí nghiệm đối chứng}
+Để tiến hành đánh giá khoa học có đối chứng, nhóm triển khai thêm hai cặp module bổ sung dùng chung nguyên tắc định thời với hệ thống chính:
+\begin{itemize}
+    \item \textbf{Đường cơ sở Không có Cache (\texttt{rtl/\allowbreak nocache\_\allowbreak controller.v}, \texttt{sim/\allowbreak direct\_\allowbreak dram\_model.v}):} Máy trạng thái $2$ trạng thái (\texttt{NC\_IDLE}, \texttt{NC\_MEM\_WAIT}) nối CPU $32\text{-bit}$ trực tiếp tới DRAM $32\text{-bit}$ dung lượng $256\,\text{KB}$ dùng chung tham số trễ $L$. Mỗi giao dịch trực tiếp tốn đúng $L + 2 = 8$ chu kỳ (tại $L = 6$) và không chịu $2$ chu kỳ điều khiển Tag/Refill của Cache.
+    \item \textbf{Khối thay thế tham số hóa 4 thuật toán (\texttt{rtl/\allowbreak replacement\_\allowbreak policy.v}, \texttt{rtl/\allowbreak cache\_top\_\allowbreak policy.v}):} Giữ nguyên \texttt{tag\_array}, \texttt{data\_array} và \texttt{cache\_\allowbreak controller}, thay thế khối \texttt{lru\_logic} bằng module tham số hóa \texttt{REPL\_POLICY} hỗ trợ True LRU ($128\,\text{bit}$), FIFO ($128\,\text{bit}$), Random LFSR $16\text{-bit}$ ($16\,\text{bit}$) và LFU bão hòa $4\text{-bit/Way}$ kèm LRU phá hòa ($1{,}152\,\text{bit}$).
+\end{itemize}
+
+\section{Phương pháp kiểm chứng và thiết kế thực nghiệm đo hiệu năng}
+\label{sec:exp_method}
+
+\subsection{Testbench tự kiểm tra và phương pháp đo định lượng}
+Tất cả các testbench tạo xung nhịp danh định $100\,\text{MHz}$ ($T_{\text{clk}} = 10\,\text{ns}$) bằng \texttt{always \#5 clk = \textasciitilde{}clk}. Trong \texttt{sim/tb\_cache\_top.v}, hai tác vụ \texttt{cpu\_read} và \texttt{cpu\_write} chờ sau cạnh lên xung nhịp một khoảng delta \texttt{\#1} trước khi lấy mẫu \texttt{cpu\_ready} và đối chiếu dữ liệu đọc về nhằm loại bỏ hoàn toàn nguy cơ \textit{race condition} (Đoạn mã~\ref{lst:tb_selfcheck}). Các bộ đếm phần cứng tự động đo tổng độ trễ tích cực $\sum_{i=1}^{N} L_i$ (loại trừ chu kỳ nghỉ giữa hai lệnh), thời gian thực thi $T_{\text{exec}} = \text{Total Cycles} \times 10\,\text{ns}$, số chu kỳ stall $\sum_{i=1}^{N}(L_i - 1)$, AMAT, Speedup và tổng số giao dịch DRAM (số xung \texttt{mem\_ready = 1}).
+
+\begin{lstlisting}[style=verilogstyle, caption={Cơ chế lấy mẫu \texttt{\#1} chống race condition và tự kiểm tra trong \texttt{sim/tb\_cache\_top.v}}, label={lst:tb_selfcheck}]
+@(posedge clk); #1; cycles = cycles + 1;
+while (!cpu_ready) begin
+    @(posedge clk); #1; cycles = cycles + 1;
+end
+rdata = cpu_rdata; cpu_req <= 1'b0;
+total_cycles = total_cycles + cycles; stall_cycles = stall_cycles + (cycles - 1);
+if (rdata !== exp_data) begin
+    $display(" [ERROR] READ MISMATCH @ 0x%08h: Exp 0x%08h, Got 0x%08h", addr, exp_data, rdata);
+    test_errors = test_errors + 1;
+end
+\end{lstlisting}
+
+\begin{lstlisting}[style=verilogstyle, language={}, numbers=none, caption={Lệnh biên dịch, chạy kiểm chứng chức năng và bộ benchmark tự động}]
+iverilog -I rtl -o sim/cache_sim.out rtl/cache_top.v rtl/cache_controller.v rtl/tag_array.v rtl/data_array.v rtl/lru_logic.v sim/main_memory_model.v sim/tb_cache_top.v
+vvp sim/cache_sim.out
+scripts\run_benchmarks.bat
+\end{lstlisting}
+
+\subsection{Thiết kế hai bộ thực nghiệm benchmark quy mô lớn}
+Ngoài $8$ kịch bản kiểm chứng chức năng định hướng ($26$ giao dịch) trong \texttt{sim/tb\_cache\_top.v}, nhóm xây dựng hai bộ thực nghiệm quy mô $1{,}024\text{--}2{,}048$ truy cập đối chiếu $100\%$ toàn vẹn dữ liệu với \texttt{golden\_mem}:
+\begin{itemize}
+    \item \textbf{Thí nghiệm 1 --- Có Cache so với Không có Cache (\texttt{sim/\allowbreak tb\_cache\_\allowbreak vs\_nocache.v}):} Chạy song song trên $6$ tập tải bao phủ cả điều kiện cục bộ tốt lẫn bất lợi: \texttt{W1\_Sequential\_8KB} ($N=2{,}048$, đọc tuần tự bước $4\,\text{B}$ trên $8\,\text{KB}$), \texttt{W2\_HotLoop\_2KB} ($N=2{,}048$, $75\%$R/$25\%$W lặp $4$ vòng trên $2\,\text{KB}$), \texttt{W3\_Strided\_64B\_8KB} ($N=1{,}024$, bước nhảy $64\,\text{B}$ triệt tiêu cục bộ không gian), \texttt{W4\_WriteHeavy\_2KB} ($N=1{,}024$, $50\%$R/$50\%$W trên $2\,\text{KB}$), \texttt{W5\_Conflict2Way\_2KB} ($N=1{,}024$, luân phiên $2$ khối cùng Set theo bước $2{,}048\,\text{B}$) và \texttt{W6\_Random\_32KB} ($N=1{,}024$, địa chỉ ngẫu nhiên LFSR trên $32\,\text{KB}$); đồng thời quét tham số độ trễ DRAM $L \in \{4, 6, 10, 15\}$ ($60$--$170\,\text{ns}$).
+    \item \textbf{Thí nghiệm 2 --- So sánh 4 thuật toán thay thế đẳng dung lượng $4\,\text{KB}$ (\texttt{sim/tb\_replacement\_compare.v}):} Chạy đồng thời True LRU, FIFO, Random LFSR và LFU $4\text{-bit}$ trên $5$ mẫu tải đặc trưng: \texttt{R1\_Recency\_HotCold} ($A,B,A,C,A,D,A,E$), \texttt{R2\_Freq\_BurstScan} ($A\times 4,B,C,A\times 4,D,E,A\times 4$), \texttt{R3\_Cyclic\_Thrash} (tuần hoàn $A\to B\to C$ trên 2-Way), \texttt{R4\_Phase\_Shift} (pha đầu $A\times 12, B\times 4$ chuyển sang luân phiên $B, C$) và \texttt{R5\_Mixed\_Zipf} ($N=2{,}048$, phân phối hỗn hợp $70\%$ nóng / $20\%$ ấm / $10\%$ lạnh).
+\end{itemize}
+
+\end{document}

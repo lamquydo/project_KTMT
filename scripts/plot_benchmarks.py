@@ -36,6 +36,15 @@ W_LABELS = {
     "W6_Random_32KB": "W6\nNgẫu nhiên 32KB",
 }
 
+W_LABELS_COMPACT = {
+    "W1_Sequential_8KB": "W1\nTuần tự\n8KB",
+    "W2_HotLoop_2KB": "W2\nVòng lặp\n2KB",
+    "W3_Strided_64B_8KB": "W3\nBước\n64B",
+    "W4_WriteHeavy_2KB": "W4\nGhi nhiều\n2KB",
+    "W5_Conflict2Way_2KB": "W5\nXung đột\n2-Way",
+    "W6_Random_32KB": "W6\nNgẫu nhiên\n32KB",
+}
+
 R_LABELS = {
     "R1_Recency_HotCold": "R1\nGần đây\n(Hot-Cold)",
     "R2_Freq_BurstScan": "R2\nTần suất\n(Burst Scan)",
@@ -68,7 +77,7 @@ def plot_cache_vs_nocache_time(rows: list[dict]) -> None:
     labels = [W_LABELS.get(r["workload"], r["workload"]) for r in rows]
     c_time = [float(r["cache_time_us"]) for r in rows]
     nc_time = [float(r["nocache_time_us"]) for r in rows]
-    speedup = [float(r["speedup"]) for r in rows]
+    speedup = [float(r["nocache_cycles"]) / float(r["cache_cycles"]) for r in rows]
 
     x = np.arange(len(labels))
     w = 0.36
@@ -97,40 +106,40 @@ def plot_cache_vs_nocache_time(rows: list[dict]) -> None:
 
 
 def plot_cache_vs_nocache_amat(rows: list[dict]) -> None:
-    labels = [W_LABELS.get(r["workload"], r["workload"]) for r in rows]
+    labels = [W_LABELS_COMPACT.get(r["workload"], r["workload"]) for r in rows]
     c_amat = [float(r["cache_amat_cycles"]) for r in rows]
     nc_amat = float(rows[0]["nocache_amat_cycles"])
     hr = [float(r["hit_rate_pct"]) for r in rows]
 
     x = np.arange(len(labels))
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.2, 3.5))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.8))
 
     bars = ax1.bar(x, c_amat, width=0.52, color="#1b6ca8", alpha=0.9, label="AMAT có Cache")
     ax1.axhline(nc_amat, color="#c0392b", linestyle="--", linewidth=1.4,
                 label=f"Không có Cache ({nc_amat:.1f} chu kỳ)")
     for b in bars:
-        ax1.text(b.get_x() + b.get_width() / 2, b.get_height() + 0.18,
+        ax1.text(b.get_x() + b.get_width() / 2, b.get_height() + 0.22,
                  f"{b.get_height():.2f}", ha="center", va="bottom", fontsize=7.5, fontweight="bold")
     ax1.set_ylabel("AMAT (chu kỳ xung nhịp)")
     ax1.set_title("(a) Thời gian truy cập trung bình (AMAT)")
     ax1.set_xticks(x)
-    ax1.set_xticklabels(labels, fontsize=7.3)
-    ax1.set_ylim(0, max(max(c_amat), nc_amat) * 1.22)
-    ax1.legend(loc="upper left", fontsize=7.5, frameon=True)
+    ax1.set_xticklabels(labels, fontsize=7.2)
+    ax1.set_ylim(0, max(max(c_amat), nc_amat) * 1.40)
+    ax1.legend(loc="upper left", fontsize=7.4, frameon=True)
     ax1.set_axisbelow(True)
 
     bars_hr = ax2.bar(x, hr, width=0.52, color="#2e8b57", alpha=0.88)
     for b in bars_hr:
-        ax2.text(b.get_x() + b.get_width() / 2, b.get_height() + 1.5,
+        ax2.text(b.get_x() + b.get_width() / 2, b.get_height() + 1.8,
                  f"{b.get_height():.1f}%", ha="center", va="bottom", fontsize=7.5, fontweight="bold")
     ax2.set_ylabel("Tỷ lệ trúng đệm Hit Rate (%)")
     ax2.set_title("(b) Tỷ lệ Hit theo từng kịch bản tải")
     ax2.set_xticks(x)
-    ax2.set_xticklabels(labels, fontsize=7.3)
-    ax2.set_ylim(0, 112)
+    ax2.set_xticklabels(labels, fontsize=7.2)
+    ax2.set_ylim(0, 114)
     ax2.set_axisbelow(True)
 
-    fig.tight_layout()
+    fig.tight_layout(w_pad=2.2)
     fig.savefig(OUT_DIR / "cache_vs_nocache_amat.pdf")
     plt.close(fig)
 
@@ -173,42 +182,42 @@ def plot_replacement_compare(rows: list[dict]) -> None:
     offsets = [-1.5 * w, -0.5 * w, 0.5 * w, 1.5 * w]
 
     # 1. Total time comparison
-    fig, ax = plt.subplots(figsize=(8.0, 3.8))
+    fig, ax = plt.subplots(figsize=(8.2, 4.0))
     max_t = 0.0
     for idx, pol in enumerate(POLICY_ORDER):
         vals = [float(lookup[(wl, pol)]["time_us_100mhz"]) for wl in workloads]
         max_t = max(max_t, max(vals))
         bars = ax.bar(x + offsets[idx], vals, w, label=POLICY_LABELS[pol], color=POLICY_COLORS[pol], alpha=0.9)
         for b in bars:
-            ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 1.0,
-                    f"{b.get_height():.1f}", ha="center", va="bottom", fontsize=6.4, rotation=90)
+            ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 1.2,
+                    f"{b.get_height():.1f}", ha="center", va="bottom", fontsize=6.6, rotation=90)
 
     ax.set_ylabel("Tổng thời gian xử lý (µs @ 100 MHz)")
     ax.set_title("So sánh thời gian xử lý giữa các thuật toán thay thế trên 5 kịch bản tải")
     ax.set_xticks(x)
     ax.set_xticklabels([R_LABELS.get(wl, wl) for wl in workloads])
-    ax.set_ylim(0, max_t * 1.24)
-    ax.legend(loc="upper right", ncol=2, frameon=True)
+    ax.set_ylim(0, max_t * 1.38)
+    ax.legend(loc="upper center", ncol=4, fontsize=7.6, frameon=True)
     ax.set_axisbelow(True)
     fig.tight_layout()
     fig.savefig(OUT_DIR / "repl_time_compare.pdf")
     plt.close(fig)
 
     # 2. Hit rate comparison
-    fig, ax = plt.subplots(figsize=(8.0, 3.8))
+    fig, ax = plt.subplots(figsize=(8.2, 4.0))
     for idx, pol in enumerate(POLICY_ORDER):
         vals = [float(lookup[(wl, pol)]["hit_rate_pct"]) for wl in workloads]
         bars = ax.bar(x + offsets[idx], vals, w, label=POLICY_LABELS[pol], color=POLICY_COLORS[pol], alpha=0.9)
         for b in bars:
-            ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 1.2,
-                    f"{b.get_height():.1f}", ha="center", va="bottom", fontsize=6.4, rotation=90)
+            ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 1.4,
+                    f"{b.get_height():.1f}", ha="center", va="bottom", fontsize=6.6, rotation=90)
 
     ax.set_ylabel("Tỷ lệ trúng đệm Hit Rate (%)")
     ax.set_title("So sánh tỷ lệ Hit giữa các thuật toán thay thế (4KB 2-Way Set-Associative)")
     ax.set_xticks(x)
     ax.set_xticklabels([R_LABELS.get(wl, wl) for wl in workloads])
-    ax.set_ylim(0, 114)
-    ax.legend(loc="upper right", ncol=2, frameon=True)
+    ax.set_ylim(0, 134)
+    ax.legend(loc="upper center", ncol=4, fontsize=7.6, frameon=True)
     ax.set_axisbelow(True)
     fig.tight_layout()
     fig.savefig(OUT_DIR / "repl_hitrate_compare.pdf")

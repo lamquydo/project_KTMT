@@ -1,18 +1,20 @@
-\ProvidesPackage{preamble}[2026/03/11 Report Project]
+\ProvidesPackage{preamble}[2026/12/16 APA 7th Report with IEEE Citations]
 
-% 1. Tiếng Việt và Font
+% 1. Tiếng Việt và Font (12pt serif nhất quán theo chuẩn APA 7th)
 \RequirePackage[utf8]{vietnam}
 \RequirePackage{amsmath, amssymb, amsfonts}
 \RequirePackage{microtype}
 
-% 2. Thiết lập bố cục
+% 2. Thiết lập bố cục trang chuẩn APA 7th (Lề 1 inch = 2.54 cm cả 4 cạnh)
 \RequirePackage{geometry}
 \geometry{
-	a4paper,
-	left=3.5cm,
-	right=2.5cm,
-	top=2cm,
-	bottom=2cm,
+    a4paper,
+    left=2.54cm,
+    right=2.54cm,
+    top=2.54cm,
+    bottom=2.54cm,
+    headheight=15pt,
+    headsep=18pt
 }
 
 % 3. Gói hỗ trợ dự án lớn, Bảng biểu, Hình ảnh và Mã nguồn
@@ -27,12 +29,31 @@
 \RequirePackage{subcaption}
 \RequirePackage{xcolor}
 \RequirePackage{caption}
-\captionsetup{font=small, labelfont=bf}
+
+% Định dạng chú thích Bảng & Hình chuẩn APA 7th:
+% Dòng 1: Bảng X / Hình X (in đậm); Dòng 2: Tên bảng/hình (in nghiêng), căn trái phía trên đối tượng
+\captionsetup{
+    font=small,
+    labelfont=bf,
+    textfont=it,
+    labelsep=newline,
+    justification=raggedright,
+    singlelinecheck=false,
+    skip=6pt
+}
+\captionsetup[table]{position=top}
+\captionsetup[figure]{position=top}
+
 \RequirePackage{listings}
+\RequirePackage{upquote}
 \graphicspath{{figures/}{../figures/}{../../figures/}}
 
 \renewcommand{\lstlistingname}{Đoạn mã}
 \renewcommand{\lstlistlistingname}{Danh mục đoạn mã}
+\AtBeginDocument{%
+    \renewcommand{\listfigurename}{Danh mục hình vẽ}%
+    \renewcommand{\listtablename}{Danh mục bảng biểu}%
+}
 
 \lstdefinestyle{verilogstyle}{
     language=Verilog,
@@ -47,13 +68,14 @@
     rulecolor=\color{black!30},
     backgroundcolor=\color{gray!5},
     breaklines=true,
+    upquote=true,
     tabsize=4,
     showstringspaces=false,
-    captionpos=b
+    captionpos=t
 }
 
-% 4. Quản lý tài liệu tham khảo (Dùng biblatex + biber)
-\RequirePackage[backend=biber, style=ieee]{biblatex}
+% 4. Tài liệu tham khảo & trích dẫn kiểu đánh số IEEE (IEEE numerical citation style)
+\RequirePackage[backend=biber, style=ieee, sorting=none]{biblatex}
 \IfFileExists{references.bib}{%
     \addbibresource{references.bib}%
 }{%
@@ -78,45 +100,75 @@
     ctrlline/.style={-{Stealth[length=4.5pt]}, thick, draw=blue!75!black}
 }
 
-% 6. Định dạng văn bản và Tiêu đề
+% 6. Hệ thống tiêu đề & đoạn văn theo chuẩn APA 7th Edition
+% Level 1 (Chapter): Căn giữa, in đậm
+% Level 2 (Section): Căn trái, in đậm
+% Level 3 (Subsection): Căn trái, in đậm nghiêng
+% Level 4 (Subsubsection): Thụt đầu dòng, in đậm, kết thúc bằng dấu chấm
 \RequirePackage{titlesec}
-\titleformat{\chapter}[hang]{\normalfont\huge\bfseries}{\chaptername\ \thechapter:}{0.5em}{}
-\titleformat{name=\chapter,numberless}[hang]{\normalfont\huge\bfseries}{}{0pt}{}
-\titlespacing*{\chapter}{0pt}{0pt}{8pt}
-\titlespacing*{\section}{0pt}{12pt plus 4pt minus 2pt}{6pt}
-\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 1pt}{4pt}
+\titleformat{\chapter}[block]
+    {\centering\normalfont\Large\bfseries}
+    {\chaptername\ \thechapter.\ }{0pt}{}
+\titleformat{name=\chapter,numberless}[block]
+    {\centering\normalfont\Large\bfseries}
+    {}{0pt}{}
+\titlespacing*{\chapter}{0pt}{0pt}{14pt}
+
+\titleformat{\section}[hang]
+    {\raggedright\normalfont\large\bfseries}
+    {\thesection\ }{0pt}{}
+\titlespacing*{\section}{0pt}{14pt plus 4pt minus 2pt}{6pt}
+
+\titleformat{\subsection}[hang]
+    {\raggedright\normalfont\normalsize\bfseries\itshape}
+    {\thesubsection\ }{0pt}{}
+\titlespacing*{\subsection}{0pt}{10pt plus 3pt minus 1pt}{4pt}
+
+\titleformat{\subsubsection}[runin]
+    {\normalfont\normalsize\bfseries}
+    {\thesubsubsection\ }{0pt}{}[.]
+\titlespacing*{\subsubsection}{1.27cm}{8pt plus 2pt minus 1pt}{6pt}
 
 \RequirePackage{enumitem}
 \setlist[itemize,1]{label=--}
 \setlist[itemize,2]{label=$\circ$}
 \setlist[itemize,3]{label=$\cdot$}
 \RequirePackage{indentfirst}
+\setlength{\parindent}{1.27cm} % Thụt đầu dòng 0.5 inch chuẩn APA 7th
 \RequirePackage{setspace}
-\setstretch{1.3} % Khoảng cách dòng 1.3
+\setstretch{1.45} % Giãn dòng thoáng học thuật chuẩn APA
 \emergencystretch=2em
 
-% 7. Định dạng header và footer (Hiển thị số trang ở giữa chân trang)
+% Ghi chú dưới bảng/hình chuẩn APA 7th (Note. ...)
+\newcommand{\apanote}[1]{%
+    \par\vspace{4pt}{\raggedright\footnotesize\textit{Ghi chú.} #1\par}%
+}
+
+% 7. Header & Footer chuẩn APA 7th: Running Head căn trái, số trang góc trên phải
 \RequirePackage{fancyhdr}
+\newcommand{\aparunninghead}{THIẾT KẾ VÀ ĐÁNH GIÁ BỘ ĐIỀU KHIỂN CACHE 4KB}
 \pagestyle{fancy}
 \fancyhf{}
-\fancyfoot[C]{\thepage}
+\fancyhead[L]{\footnotesize\color{black!75}\aparunninghead}
+\fancyhead[R]{\footnotesize\thepage}
 \renewcommand{\headrulewidth}{0pt}
 \renewcommand{\footrulewidth}{0pt}
-\fancypagestyle{plain}{
-    \fancyhf{}
-    \fancyfoot[C]{\thepage}
-    \renewcommand{\headrulewidth}{0pt}
-    \renewcommand{\footrulewidth}{0pt}
+\fancypagestyle{plain}{%
+    \fancyhf{}%
+    \fancyhead[L]{\footnotesize\color{black!75}\aparunninghead}%
+    \fancyhead[R]{\footnotesize\thepage}%
+    \renewcommand{\headrulewidth}{0pt}%
+    \renewcommand{\footrulewidth}{0pt}%
 }
 
 % 8. Gói hyperref (Luôn để cuối cùng)
 \RequirePackage{hyperref}
 \hypersetup{
-	colorlinks=true,
-	linkcolor=blue!60!black,
-	citecolor=teal!55!black,
-	urlcolor=blue!60!black,
-	bookmarksnumbered=true,
-	pdftitle={Thiet ke, mo phong va danh gia hieu nang bo dieu khien Cache 4KB 2-Way Set-Associative bang Verilog},
-	pdfauthor={Nhom 3 - Khoa Toan Tin - Dai hoc Bach khoa Ha Noi}
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    citecolor=teal!55!black,
+    urlcolor=blue!60!black,
+    bookmarksnumbered=true,
+    pdftitle={Thiet ke, mo phong va danh gia hieu nang bo dieu khien Cache 4KB 2-Way Set-Associative bang Verilog},
+    pdfauthor={Nhom 3 - Khoa Toan Tin - Dai hoc Bach khoa Ha Noi}
 }
