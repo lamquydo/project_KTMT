@@ -72,10 +72,10 @@
         {\textbf{TV2:} \texttt{cache\_controller.v}\\{\tiny FSM 5 trạng thái \& Word Merge}};
       \node[draw=gray!70, fill=white, rounded corners=3pt, minimum width=3.85cm,
             minimum height=0.68cm, align=center, font=\sffamily\scriptsize] (sv3) at (6.45, -0.20)
-        {\textbf{TV3:} \texttt{lru\_logic.v}, \texttt{main\_mem}\\{\tiny True LRU \& DRAM 256KB}};
+        {\textbf{TV3:} \texttt{lru\_logic.v}, \texttt{main\_mem}\\{\tiny LRU, No-Cache \& 4 Policies}};
       \node[draw=gray!70, fill=white, rounded corners=3pt, minimum width=3.85cm,
             minimum height=0.68cm, align=center, font=\sffamily\scriptsize] (sv4) at (6.45, -1.02)
-        {\textbf{TV4:} \texttt{tb\_cache\_top.v}\\{\tiny 8 kịch bản kiểm thử \& AMAT}};
+        {\textbf{TV4:} \texttt{tb\_cache\_top.v}\\{\tiny 8 kịch bản, Speedup \& AMAT}};
 
       \draw[ctrlline, <->] (m1box.east) -- (teambox.west);
     \end{tikzpicture}
@@ -92,6 +92,35 @@
     \end{tabular}}
   \end{center}
   \notecallout{Cả 4 module viết theo chuẩn \textit{Synthesizable Verilog}, tham số hóa đầy đủ bằng \texttt{parameter}.}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+% SLIDE 5b: Phạm vi & Lý do triển khai toàn bộ/một phần sản phẩm
+% ----------------------------------------------------------------------------
+\begin{frame}{1.1 Phạm vi \& Lý do triển khai toàn bộ/một phần sản phẩm}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.49\textwidth}
+    \scriptsize
+    \begin{block}{Triển khai toàn bộ ở mức RTL tổng hợp được}
+      \begin{itemize}
+        \setlength{\itemsep}{0.35em}
+        \item \textbf{Lõi L1 Cache 4\,KB 2-Way:} \texttt{cache\_top}, \texttt{cache\_controller}, \texttt{tag\_array}, \texttt{data\_array}, \texttt{lru\_logic}.
+        \item \textbf{Hạ tầng đối chứng:} \texttt{nocache\_controller}, \texttt{replacement\_policy} (LRU, FIFO, Random, LFU), \texttt{cache\_top\_policy}.
+        \item \textbf{Lý do:} Đây là trọng tâm học phần KTMT; cần mô phỏng chính xác từng chu kỳ để chứng minh độ trễ $1/10/18$ chu kỳ và đo Speedup/AMAT thực nghiệm.
+      \end{itemize}
+    \end{block}
+
+    \column{0.49\textwidth}
+    \scriptsize
+    \begin{block}{Mô hình hóa hành vi / Giới hạn phạm vi}
+      \begin{itemize}
+        \setlength{\itemsep}{0.35em}
+        \item \textbf{DRAM 256\,KB} (\texttt{main\_memory\_model}, \texttt{direct\_dram\_model}): mô hình hành vi có độ trễ tham số hóa \texttt{L}.
+        \item \textbf{Chưa triển khai:} Lõi CPU hoàn chỉnh, tín hiệu \texttt{byte\_enable}, Write-Back Buffer và tổng hợp DDR/FPGA vật lý.
+        \item \textbf{Lý do:} Cô lập hoàn toàn hiệu năng tầng Cache, tránh phụ thuộc board phần cứng và dễ khảo sát độ nhạy độ trễ DRAM ($60\text{--}170\,\text{ns}$).
+      \end{itemize}
+    \end{block}
+  \end{columns}
 \end{frame}
 
 % ----------------------------------------------------------------------------

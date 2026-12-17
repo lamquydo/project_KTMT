@@ -1,6 +1,6 @@
 # Tài Liệu 02: Thiết Kế Vi Kiến Trúc Phần Cứng RTL & Máy Trạng Thái FSM
 
-Tài liệu này giải thích chi tiết từng file mã nguồn Verilog trong thư mục [`rtl/`](../rtl/) theo góc nhìn mạch số (Datapath + Control Path), giúp sinh viên đọc hiểu luồng dữ liệu, cơ chế chốt thanh ghi, máy trạng thái **FSM 5 trạng thái** và bảng định thời từng chu kỳ xung nhịp.
+Tài liệu này giải thích chi tiết từng file mã nguồn Verilog trong thư mục [`rtl/`](../rtl/) thuộc đồ án **Mô phỏng Cache sử dụng Verilog** theo góc nhìn mạch số (Datapath + Control Path), giúp sinh viên đọc hiểu luồng dữ liệu, cơ chế chốt thanh ghi, máy trạng thái **FSM 5 trạng thái** và bảng định thời từng chu kỳ xung nhịp.
 
 > **Lưu ý ranh giới mã nguồn:** Toàn bộ các file trong [`rtl/`](../rtl/) được viết theo chuẩn **Synthesizable Verilog** (có thể tổng hợp thành mạch phần cứng thật trên FPGA/ASIC). Các file trong [`sim/`](../sim/) dùng cấu trúc hành vi (`initial`, `#delay`, `$display`, `$dumpfile`) chỉ để giả lập DRAM và chạy kiểm thử.
 
@@ -11,6 +11,7 @@ Tài liệu này giải thích chi tiết từng file mã nguồn Verilog trong 
 2. [Giải Thích 4 Khối Datapath Cốt Lõi](#2-giải-thích-4-khối-datapath-cốt-lõi)
 3. [Máy Trạng Thái FSM 5 Trạng Thái (`cache_controller.v`)](#3-máy-trạng-thái-fsm-5-trạng-thái-cache_controllerv)
 4. [Theo Dõi Từng Chu Kỳ (Cycle-by-Cycle) & Chống Giao Dịch Ảo](#4-theo-dõi-từng-chu-kỳ-cycle-by-cycle--chống-giao-dịch-ảo)
+5. [Các Module RTL Mở Rộng Phục Vụ Đánh Giá Đối Chứng](#5-các-module-rtl-mở-rộng-phục-vụ-đánh-giá-đối-chứng)
 
 ---
 
@@ -201,12 +202,12 @@ mem_addr = {latched_victim_tag, latched_addr[`INDEX_MSB:`INDEX_LSB], 4'b0000};
 | :--- | :---: | :---: | :--- |
 | `STATE_IDLE` | `0` | `0` / `0` | Không ghi |
 | `STATE_COMPARE_TAG` (Read Hit) | `1` | `0` / `0` | `lru_update = 1`, `lru_access_way = hit_way` |
-| `STATE_COMPARE_TAG` (Write Hit) | `1` | `0` / `0` | `word_we[hit_way] = 1`, `dirty_we = 1`, `dirty_in = 1`, `lru_update = 1` |
+| `STATE_COMPARE_TAG` (Write Hit) | `1` | `0` / `0` | `word_we0/1 = 1` (theo `hit_way`), `dirty_we0/1 = 1`, `dirty_in0/1 = 1`, `lru_update = 1` |
 | `STATE_COMPARE_TAG` (Miss) | `0` | `0` / `0` | Không ghi (chốt Victim vào thanh ghi) |
 | `STATE_WRITE_BACK` | `0` | `~mem_ready` / `1` | Không ghi (xuất `mem_addr` nạn nhân và `mem_wdata`) |
 | `STATE_FETCH_MEM` | `0` | `~mem_ready` / `0` | Không ghi (xuất `mem_addr` mới) |
-| `STATE_REFILL_UPDATE` (Read Miss) | `1` | `0` / `0` | `tag_we = 1`, `dirty_we = 1`, `dirty_in = 0`, `line_we = 1`, `lru_update = 1`, `sel_refill_data = 1` |
-| `STATE_REFILL_UPDATE` (Write Miss) | `1` | `0` / `0` | `tag_we = 1`, `dirty_we = 1`, `dirty_in = 1`, `line_we = 1`, `lru_update = 1`, `Dirty <= 1` |
+| `STATE_REFILL_UPDATE` (Read Miss) | `1` | `0` / `0` | `tag_we0/1 = 1`, `dirty_we0/1 = 1`, `dirty_in0/1 = 0`, `line_we0/1 = 1`, `lru_update = 1`, `sel_refill_data = 1` |
+| `STATE_REFILL_UPDATE` (Write Miss) | `1` | `0` / `0` | `tag_we0/1 = 1`, `dirty_we0/1 = 1`, `dirty_in0/1 = 1`, `line_we0/1 = 1`, `lru_update = 1`, `sel_refill_data = 1`, `refill_line = merged_line` |
 
 ---
 
@@ -245,3 +246,19 @@ Hãy nhìn lại **Chu kỳ 9** trong bảng trên:
   1. `cache_controller.v` xuất `mem_req = ~mem_ready;` (hạ ngay `mem_req` về `0` ở chu kỳ 9).
   2. `main_memory_model.v` kiểm tra `if (mem_req && !mem_ready)` khi `!busy`.
   Giao dịch DRAM kết thúc dứt khoát và đồng bộ tuyệt đối ở mọi kịch bản.
+
+---
+
+## 5. Các Module RTL Mở Rộng Phục Vụ Đánh Giá Đối Chứng
+
+Để định lượng khách quan lợi ích của Cache và so sánh các thuật toán thay thế ở cùng dung lượng $4\,\text{KB}$ 2-Way, thư mục [`rtl/`](../rtl/) bổ sung 3 module tổng hợp được:
+
+1. **[`rtl/nocache_controller.v`](../rtl/nocache_controller.v) — Bộ điều khiển Không Cache (No-Cache Baseline):**
+   - Dùng FSM 2 trạng thái đơn giản (`NC_IDLE` $\rightarrow$ `NC_MEM_WAIT`), chuyển thẳng mọi truy cập đọc/ghi $32\text{-bit}$ của CPU xuống DRAM trực tiếp (`sim/direct_dram_model.v`) với độ trễ cố định $L + 2$ chu kỳ ($8$ chu kỳ ở `LATENCY_CYCLES = 6`).
+2. **[`rtl/replacement_policy.v`](../rtl/replacement_policy.v) — Khối chọn nạn nhân tham số hóa 4 thuật toán (`POLICY = 0..3`):**
+   - `POLICY = 0` (**True LRU**): $128 \times 1\,\text{bit}$ (`lru_mem`), cập nhật cả khi `hit_update` lẫn `refill_update`.
+   - `POLICY = 1` (**FIFO**): $128 \times 1\,\text{bit}$ (`fifo_ptr`), chỉ đảo con trỏ khi `refill_update`, bỏ qua `hit_update`.
+   - `POLICY = 2` (**Random LFSR**): Thanh ghi dịch phản hồi tuyến tính $16\text{-bit}$ (`lfsr`, đa thức cực đại `x^16 + x^14 + x^13 + x^11 + 1`), dùng `lfsr[0]` chọn Way khi cả 2 Way đều hợp lệ.
+   - `POLICY = 3` (**LFU 4-bit**): Hai mảng bộ đếm bão hòa $4\text{-bit}$ ($128 \times 2 \times 4\,\text{bit} = 1{,}024\,\text{bit}$) kèm $128\,\text{bit}$ LRU tie-break (tổng $1{,}152\,\text{bit}$); tăng khi Hit, đặt $1$ khi Refill.
+3. **[`rtl/cache_top_policy.v`](../rtl/cache_top_policy.v) — Module đỉnh tham số hóa `POLICY`:**
+   - Giữ nguyên Datapath (`tag_array`, `data_array`) và `cache_controller`, thay `lru_logic` bằng `replacement_policy #(.POLICY(POLICY))` để so sánh công bằng $4$ thuật toán trên cùng một kiến trúc phần cứng.

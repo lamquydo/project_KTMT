@@ -1,0 +1,36 @@
+\section{V. Kết luận \& Hướng phát triển}
+
+\begin{frame}{5.1 Kết luận, Hạn chế \& Hướng phát triển}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.49\textwidth}
+    \scriptsize
+    \begin{block}{Kết quả đạt được}
+      \begin{itemize}
+        \setlength{\itemsep}{0.32em}
+        \item Hoàn thiện RTL tổng hợp được cho L1 Cache 4\,KB 2-Way ($38{,}784\,\text{bit}$ SRAM, FSM 5 trạng thái, độ trễ chuẩn $1/10/18$ chu kỳ).
+        \item Kiểm chứng tự động 8/8 kịch bản (26 giao dịch, $0$ lỗi); $AMAT = 5.42$ chu kỳ.
+        \item So sánh No-Cache: tăng tốc tới $6.24\times$ ($L=6$) và $10.88\times$ ($L=15$), giảm tới $96.88\%$ lưu lượng DRAM.
+        \item So sánh 4 thuật toán: True LRU đạt cân bằng tối ưu nhất cho Cache 2-Way.
+      \end{itemize}
+    \end{block}
+
+    \column{0.49\textwidth}
+    \scriptsize
+    \begin{block}{Hạn chế \& Hướng phát triển}
+      \begin{itemize}
+        \setlength{\itemsep}{0.35em}
+        \item \textbf{Write-Back Buffer:} Đẩy dòng bẩn ra bộ đệm nền để rút Dirty Miss từ $18$ xuống $10$ chu kỳ.
+        \item \textbf{Byte Enable (\texttt{cpu\_be[3:0]}):} Hỗ trợ ghi lẻ Byte/Half-word cho tập lệnh RISC-V/MIPS.
+        \item \textbf{Mở rộng kiến trúc:} Nâng lên 4-Way Set-Associative (Pseudo-LRU) và tích hợp vào CPU Pipeline trên FPGA.
+      \end{itemize}
+    \end{block}
+  \end{columns}
+\end{frame}
+
+{
+\setbeamertemplate{background}{%
+  \includegraphics[width=\paperwidth,height=\paperheight]{figures/background/hust-blue-169-end.png}%
+}
+\begin{frame}[plain]
+\end{frame}
+}

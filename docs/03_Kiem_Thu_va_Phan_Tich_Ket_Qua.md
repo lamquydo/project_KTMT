@@ -1,6 +1,6 @@
 # Tài Liệu 03: Kiểm Thử Mô Phỏng & Phân Tích Kết Quả Thực Nghiệm
 
-Tài liệu này hướng dẫn cách chạy mô phỏng, giải thích chi tiết cơ chế của testbench tự kiểm tra trong [`sim/`](../sim/), theo dõi trạng thái từng bước của **8 kịch bản kiểm thử**, phân tích bảng số liệu hiệu năng và hướng dẫn đọc dạng sóng trên GTKWave.
+Tài liệu này hướng dẫn cách chạy mô phỏng cho đồ án **Mô phỏng Cache sử dụng Verilog**, giải thích chi tiết cơ chế của testbench tự kiểm tra trong [`sim/`](../sim/), theo dõi trạng thái từng bước của **8 kịch bản kiểm thử**, phân tích bảng số liệu hiệu năng và hướng dẫn đọc dạng sóng trên GTKWave.
 
 ---
 
@@ -10,6 +10,7 @@ Tài liệu này hướng dẫn cách chạy mô phỏng, giải thích chi ti�
 3. [Theo Dõi Từng Bước 8 Kịch Bản Kiểm Thử](#3-theo-dõi-từng-bước-8-kịch-bản-kiểm-thử)
 4. [Phân Tích Bảng Kết Quả Định Lượng](#4-phân-tích-bảng-kết-quả-định-lượng)
 5. [Hướng Dẫn Đọc Dạng Sóng Trên GTKWave](#5-hướng-dẫn-đọc-dạng-sóng-trên-gtkwave)
+6. [Bộ Benchmark So Sánh Hiệu Năng Mở Rộng](#6-bộ-benchmark-so-sánh-hiệu-năng-mở-rộng)
 
 ---
 
@@ -136,9 +137,14 @@ Kết quả thực tế thu được khi chạy `vvp sim/cache_sim.out`:
 
 ## 5. Hướng Dẫn Đọc Dạng Sóng Trên GTKWave
 
-Mở file dạng sóng sau khi chạy mô phỏng:
+Mở file dạng sóng sau khi chạy mô phỏng (hoặc nạp sẵn 1 trong 5 cấu hình `.gtkw` trong thư mục [`waves/`](../waves/)):
 ```bash
 gtkwave cache_sim.vcd
+gtkwave cache_sim.vcd waves/bieu_do_1.gtkw   # Kịch bản 1 & 2 (Cold Miss + Spatial Read Hit)
+gtkwave cache_sim.vcd waves/bieu_do_2.gtkw   # Kịch bản 3 & 4 (Write Hit + Write-Allocate)
+gtkwave cache_sim.vcd waves/bieu_do_3.gtkw   # Kịch bản 5 & 6 (Dirty WB + Clean Eviction)
+gtkwave cache_sim.vcd waves/bieu_do_4.gtkw   # Kịch bản 7 (Thrashing Set 10)
+gtkwave cache_sim.vcd waves/bieu_do_5.gtkw   # Kịch bản 8 (Biên Set 63 & Set 127)
 ```
 
 ### 5.1. Các tín hiệu cần kéo ra từ `tb_cache_top -> u_dut`
@@ -152,3 +158,24 @@ gtkwave cache_sim.vcd
    - `0 -> 1 -> 0` (chỉ 1 chu kỳ ở mức `1`): **Cache Hit**. Lúc này `hit_out = 1`, `cpu_ready = 1`, `mem_req` giữ im ở `0`. Nếu `cpu_we = 1` (Write Hit), nhìn ngay sườn clock tiếp theo sẽ thấy `dirty0` (hoặc `dirty1`) nhảy từ `0` lên `1`.
    - `0 -> 1 -> 3 -> 4 -> 0`: **Clean Miss (`10` chu kỳ)**. Tại `state_out == 3`, `mem_we = 0` và `mem_req = 1` kéo dài cho tới khi `mem_ready` nháy `1` (ngay lúc `mem_ready = 1`, `mem_req` lập tức tụt về `0`). Tại `state_out == 4`, `cpu_ready = 1` và `cpu_rdata` trả ra đúng giá trị cần đọc.
    - `0 -> 1 -> 2 -> 3 -> 4 -> 0`: **Dirty Miss (`18` chu kỳ)**. Ở pha `state_out == 2`, `mem_we = 1`, `mem_addr` mang địa chỉ dòng nạn nhân cũ và `mem_wdata` chứa dòng 128-bit bẩn (`0xCAFE_BABE` hoặc `0xDEAD_BEEF` ở 32 bit thấp) ghi trả xuống DRAM trước khi chuyển sang `state_out == 3` đọc dòng mới.
+
+---
+
+## 6. Bộ Benchmark So Sánh Hiệu Năng Mở Rộng
+
+Để đánh giá hiệu năng toàn diện, dự án bổ sung bộ benchmark tự động qua [`scripts/run_benchmarks.bat`](../scripts/run_benchmarks.bat) và [`scripts/plot_benchmarks.py`](../scripts/plot_benchmarks.py):
+
+### 6.1. So sánh Có Cache và Không có Cache (`sim/tb_cache_vs_nocache.v` + `sim/direct_dram_model.v`)
+- Khảo sát 6 tập tải (`W1`–`W6`, $1{,}024$–$2{,}048$ truy cập) tại mức trễ mặc định `LATENCY_CYCLES = 6` ($80\,\text{ns}$ ở $100\,\text{MHz}$, xuất ra [`sim/results_cache_vs_nocache.csv`](../sim/results_cache_vs_nocache.csv)) và quét độ nhạy `L ∈ {4, 6, 10, 15}` (`results_sweep_L4/6/10/15.csv`):
+  - **Tải có tính cục bộ (`W1`, `W2`, `W4`, `W5`):** Hit Rate đạt `75.00%–96.88%`, AMAT giảm từ `8.00` xuống `1.28–3.25` chu kỳ, Speedup đạt **`2.46×–6.24×`** tại `L=6` (lên tới **`8.00×`** ở `W2` và **`10.88×`** ở `W5` khi `L=15`), đồng thời giảm `75.00%–96.88%` lưu lượng DRAM.
+  - **Tải cục bộ thấp (`W3_Strided_64B_8KB`, `W6_Random_32KB`):** Hit Rate chỉ `0.00%` và `9.08%`, khiến cấu hình Có Cache chậm hơn đường cơ sở (`0.70×` và `0.73×` tại `L=6`) do chi phí FSM và Dirty Write-Back.
+
+### 6.2. So sánh 4 thuật toán thay thế đẳng dung lượng 4 KB (`sim/tb_replacement_compare.v`)
+- So sánh **True LRU** ($128\,\text{bit}$), **FIFO** ($128\,\text{bit}$), **Random LFSR** ($16\,\text{bit}$) và **LFU 4-bit** ($1{,}152\,\text{bit}$) trên 5 tập tải `R1`–`R5` (xuất ra [`sim/results_replacement_compare.csv`](../sim/results_replacement_compare.csv)):
+  - **True LRU** đạt cân bằng tối ưu nhất giữa hiệu năng và chi phí phần cứng (dẫn đầu `R1_Recency_HotCold` `48.44%`, `R4_Phase_Shift` `95.31%`, và đạt `81.30%` ở `R5_Mixed_Zipf`).
+  - **LFU 4-bit** vượt trội ở tải thiên tần suất `R2_Freq_BurstScan` (`73.44%`), nhưng tốn gấp $9\times$ số bit và sụp đổ nặng ở `R4_Phase_Shift` (`23.44%`) do ô nhiễm bộ đếm tần suất cũ.
+  - **Random LFSR** tiêu tốn ít bit nhất (`16 bit`) và phá được bẫy chu kỳ `R3_Cyclic_Thrash` (`32.44%` so với `0.00%` của 3 thuật toán tất định).
+
+### 6.3. Biểu đồ trực quan hóa
+Script [`scripts/plot_benchmarks.py`](../scripts/plot_benchmarks.py) tự động sinh 5 biểu đồ vector PDF vào [`baocao/figures/benchmarks/`](../baocao/figures/benchmarks/):
+`cache_vs_nocache_time.pdf`, `cache_vs_nocache_amat.pdf`, `latency_sensitivity.pdf`, `repl_hitrate_compare.pdf`, `repl_time_compare.pdf`.

@@ -5,28 +5,29 @@
 \chapter*{Tóm tắt đóng góp của các thành viên}
 \addcontentsline{toc}{chapter}{Tóm tắt đóng góp của các thành viên}
 
-Dự án đồ án học phần \textit{Kiến trúc máy tính} (Nhóm 3, mã lớp \texttt{174382}, GVHD: PGS.TS. Nguyễn Đình Hân) thực hiện đề tài ``Thiết kế, mô phỏng và đánh giá hiệu năng bộ điều khiển Cache 4\,KB 2-Way Set-Associative bằng ngôn ngữ Verilog''. Mức độ đóng góp của từng thành viên dưới đây được nhóm đánh giá khách quan căn cứ vào khối lượng mã nguồn RTL/mô phỏng hoàn thiện, độ phức tạp kỹ thuật, vai trò tích hợp hệ thống và chất lượng sản phẩm tài liệu bàn giao (Bảng~\ref{tab:member_contributions}).
+Dự án đồ án học phần \textit{Kiến trúc máy tính} (Nhóm 3, mã lớp \texttt{174382}, GVHD: PGS.TS. Nguyễn Đình Hân) thực hiện đề tài ``Mô phỏng Cache sử dụng Verilog''. Mức độ đóng góp của từng thành viên dưới đây được nhóm đánh giá khách quan căn cứ vào khối lượng mã nguồn RTL/mô phỏng hoàn thiện, độ phức tạp kỹ thuật, vai trò tích hợp hệ thống và chất lượng sản phẩm tài liệu bàn giao, và được sắp xếp theo thứ tự mức độ đóng góp từ cao đến thấp (Bảng~\ref{tab:member_contributions}).
 
 \begin{table}[H]
 \centering
 \caption{Bảng tổng hợp phân công và đóng góp của các thành viên Nhóm 3}
 \label{tab:member_contributions}
 \scriptsize
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.16}
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.1cm} c >{\raggedright\arraybackslash}X c}
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.0cm} c c >{\raggedright\arraybackslash}X c}
 \toprule
-\textbf{Họ và tên} & \textbf{MSSV} & \textbf{Vai trò \& Khối công việc chính} & \textbf{Ký tên} \\
+\textbf{Họ và tên} & \textbf{MSSV} & \textbf{Tỷ lệ} & \textbf{Vai trò \& Khối công việc chính} & \textbf{Ký tên} \\
 \midrule
-\textbf{Lâm Quý Đô} {\tiny (Nhóm trưởng)} & 202418868 & Quản trị kho GitHub; thiết kế \texttt{lru\_logic.v}, \texttt{main\_memory\_model.v}; mở rộng RTL/benchmark đối chứng (\texttt{nocache\_\allowbreak controller.v}, \texttt{replacement\_\allowbreak policy.v}, \texttt{cache\_top\_\allowbreak policy.v}, \texttt{tb\_replacement\_\allowbreak compare.v}); vẽ biểu đồ Python; tổng hợp \& biên tập báo cáo cuối kỳ. & \\
+\textbf{Lâm Quý Đô} {\tiny (Nhóm trưởng)} & 202418868 & 32\% & Quản trị kho GitHub; thiết kế \texttt{lru\_logic.v}, \texttt{main\_memory\_model.v}; mở rộng RTL/benchmark đối chứng (\texttt{nocache\_\allowbreak controller.v}, \texttt{replacement\_\allowbreak policy.v}, \texttt{cache\_top\_\allowbreak policy.v}, \texttt{tb\_replacement\_\allowbreak compare.v}); vẽ biểu đồ Python; tổng hợp \& biên tập báo cáo cuối kỳ. & \\
 \addlinespace[2pt]
-\textbf{Nguyễn Thiện Nhân} & 202418956 & Xây dựng testbench kiểm chứng 8 kịch bản (\texttt{tb\_cache\_top.v}) và benchmark đối chứng (\texttt{tb\_cache\_\allowbreak vs\_nocache.v}); thiết lập GTKWave (\texttt{waves/*.gtkw}); phân tích dạng sóng, AMAT, Speedup; soạn slide và chương Kết quả \& Bàn luận. & \\
+\textbf{Nguyễn Thiện Nhân} & 202418956 & 26\% & Xây dựng testbench kiểm chứng 8 kịch bản (\texttt{tb\_cache\_top.v}) và benchmark đối chứng (\texttt{tb\_cache\_\allowbreak vs\_nocache.v}); thiết lập GTKWave (\texttt{waves/*.gtkw}); phân tích dạng sóng, AMAT, Speedup; soạn slide và chương Kết quả \& Bàn luận. & \\
 \addlinespace[2pt]
-\textbf{Hoàng Vũ Tùng} & 202419012 & Nghiên cứu lý thuyết Cache, phân hoạch địa chỉ 32-bit, ngân sách SRAM ($38{,}784\,\text{bit}$); thiết kế Datapath và tích hợp đỉnh (\texttt{cache\_defines.vh}, \texttt{tag\_array.v}, \texttt{data\_array.v}, \texttt{cache\_top.v}); soạn slide và phần Giới thiệu, Datapath. & \\
+\textbf{Hoàng Vũ Tùng} & 202419012 & 22\% & Nghiên cứu lý thuyết Cache, phân hoạch địa chỉ 32-bit, ngân sách SRAM ($38{,}784\,\text{bit}$); thiết kế Datapath và tích hợp đỉnh (\texttt{cache\_defines.vh}, \texttt{tag\_array.v}, \texttt{data\_array.v}, \texttt{cache\_top.v}); soạn slide và phần Giới thiệu, Datapath. & \\
 \addlinespace[2pt]
-\textbf{Ngô Trường Phúc} & 202418964 & Thiết kế bộ điều khiển FSM 5 trạng thái (\texttt{cache\_controller.v}), mạch chốt trạng thái, mạch trộn từ Write-Allocate (\texttt{merged\_line}); phân tích định thời $1/10/18$ chu kỳ và cơ chế bắt tay chống giao dịch ảo; soạn slide và phần Bộ điều khiển. & \\
+\textbf{Ngô Trường Phúc} & 202418964 & 20\% & Thiết kế bộ điều khiển FSM 5 trạng thái (\texttt{cache\_controller.v}), mạch chốt trạng thái, mạch trộn từ Write-Allocate (\texttt{merged\_line}); phân tích định thời $1/10/18$ chu kỳ và cơ chế bắt tay chống giao dịch ảo; soạn slide và phần Bộ điều khiển. & \\
 \bottomrule
 \end{tabularx}
+\apanote{Danh sách được sắp xếp theo thứ tự đóng góp từ cao đến thấp (tổng $100\%$), căn cứ vào khối lượng RTL, kiểm thử/benchmark, tài liệu và vai trò tích hợp hệ thống.}
 \end{table}
 
 \newpage

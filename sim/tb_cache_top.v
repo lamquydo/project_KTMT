@@ -191,7 +191,7 @@ module tb_cache_top;
         test_errors    = 0;
 
         $display("================================================================================");
-        $display("   DO AN KIEN TRUC MAY TINH: 4KB 2-WAY SET-ASSOCIATIVE CACHE CONTROLLER");
+        $display("   MO PHONG CACHE SU DUNG VERILOG (4KB 2-WAY SET-ASSOCIATIVE CACHE)");
         $display("   Specifications: 32-bit Addr | 16-Byte Line | Write-Back | Write-Allocate | LRU");
         $display("================================================================================");
 
@@ -227,9 +227,25 @@ module tb_cache_top;
 
         cpu_read(32'h0000_1004, 32'h1000_1004, read_val, latency);
         if (latency == 1)
-            $display("    => Spatial Read Hit (Word 1..3) Verified! Returned in 1 cycle each.");
+            $display("    => Spatial Read Hit (Word 1) Verified! Returned in 1 cycle.");
+        else begin
+            $display("    => [ERROR] Spatial Read Hit (Word 1) should take 1 cycle! (Took %0d)", latency);
+            test_errors = test_errors + 1;
+        end
         cpu_read(32'h0000_1008, 32'h1000_1008, read_val, latency);
+        if (latency == 1)
+            $display("    => Spatial Read Hit (Word 2) Verified! Returned in 1 cycle.");
+        else begin
+            $display("    => [ERROR] Spatial Read Hit (Word 2) should take 1 cycle! (Took %0d)", latency);
+            test_errors = test_errors + 1;
+        end
         cpu_read(32'h0000_100C, 32'h1000_100C, read_val, latency);
+        if (latency == 1)
+            $display("    => Spatial Read Hit (Word 3) Verified! Returned in 1 cycle.");
+        else begin
+            $display("    => [ERROR] Spatial Read Hit (Word 3) should take 1 cycle! (Took %0d)", latency);
+            test_errors = test_errors + 1;
+        end
 
         // Kịch bản 3: Write Hit (Write-Back: ghi vào Cache, DRAM chưa thay đổi)
         $display("\n--------------------------------------------------------------------------------");

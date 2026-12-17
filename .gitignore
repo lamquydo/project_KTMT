@@ -19,7 +19,6 @@ Thumbs.db
 *.blg
 *.lof
 *.lot
-*.out
 *.run.xml
 *.toc
 *.fls

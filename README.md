@@ -1,12 +1,12 @@
-# Đồ Án Môn Học Kiến Trúc Máy Tính: Thiết Kế Bộ Điều Khiển Bộ Nhớ Đệm 4KB 2-Way Set-Associative Cache (Verilog RTL)
+# Đồ Án Môn Học Kiến Trúc Máy Tính: Mô phỏng Cache sử dụng Verilog
 
 > **Môn học:** Kiến trúc Máy tính (Computer Architecture)  
-> **Đề tài:** Mô phỏng cache sử dụng Verilog — Thiết kế, hiện thực hóa mức RTL và kiểm chứng bộ điều khiển **4KB 2-Way Set-Associative Cache Controller** (Write-Back, Write-Allocate, True LRU)  
+> **Đề tài:** Mô phỏng Cache sử dụng Verilog — Thiết kế, hiện thực hóa mức RTL và kiểm chứng bộ điều khiển **4KB 2-Way Set-Associative Cache Controller** (Write-Back, Write-Allocate, True LRU)  
 > **Giáo trình tham khảo:** *Computer Organization and Design: The Hardware/Software Interface* (David A. Patterson & John L. Hennessy)
 
 | Thông tin đồ án | Chi tiết |
 | :--- | :--- |
-| **Tên đề tài** | Mô phỏng cache sử dụng Verilog (4KB 2-Way Set-Associative Cache Controller) |
+| **Tên đề tài** | Mô phỏng Cache sử dụng Verilog |
 | **Môn học** | Kiến trúc Máy tính (KTMT) |
 | **Giảng viên hướng dẫn** | PGS. TS. Nguyễn Đình Hân |
 | **Nhóm thực hiện** | Nhóm 3 |
@@ -93,20 +93,35 @@ project_KTMT/
 │   ├── cache_controller.v                    # Bộ điều khiển trung tâm: FSM 5 trạng thái & mạch Write-Allocate
 │   ├── tag_array.v                           # Mảng lưu 128 x (21b Tag + 1b Valid + 1b Dirty) cho 1 Way
 │   ├── data_array.v                          # Mảng lưu 128 x 128-bit Data (ghi theo Line 128b hoặc Word 32b)
-│   └── lru_logic.v                           # Mảng 128-bit True LRU & logic chọn Victim Way 3 mức ưu tiên
+│   ├── lru_logic.v                           # Mảng 128-bit True LRU & logic chọn Victim Way 3 mức ưu tiên
+│   ├── nocache_controller.v                  # Bộ điều khiển Không Cache (2-state FSM) làm đường cơ sở
+│   ├── replacement_policy.v                  # Khối chọn nạn nhân 4 thuật toán (True LRU, FIFO, Random, LFU)
+│   └── cache_top_policy.v                    # Top-Level tham số hóa POLICY để so sánh 4 thuật toán
 │
-├── sim/                                      # Môi trường mô phỏng & Kiểm thử tự động
-│   ├── main_memory_model.v                   # Mô hình DRAM hành vi (256 KB, bus 128-bit, Latency = 6 chu kỳ)
-│   └── tb_cache_top.v                        # Self-Checking Testbench kiểm chứng 8 kịch bản & tính AMAT
+├── sim/                                      # Môi trường mô phỏng, kiểm thử & benchmark
+│   ├── main_memory_model.v                   # Mô hình DRAM hành vi (256 KB, bus 128-bit, Latency cấu hình)
+│   ├── direct_dram_model.v                   # Mô hình DRAM trực tiếp 32-bit cho đường cơ sở Không Cache
+│   ├── tb_cache_top.v                        # Self-Checking Testbench kiểm chứng 8 kịch bản & tính AMAT
+│   ├── tb_cache_vs_nocache.v                 # Benchmark so sánh Có Cache vs Không Cache (W1-W6, L=4,6,10,15)
+│   ├── tb_replacement_compare.v              # Benchmark so sánh 4 thuật toán thay thế (R1-R5)
+│   └── results_*.csv                         # 6 file CSV kết quả định lượng từ mô phỏng
 │
-├── scripts/                                  # Script tự động hóa biên dịch & mô phỏng
-│   └── run_sim.bat                           # Script Windows Batch chạy nhanh (iverilog + vvp)
+├── scripts/                                  # Script tự động hóa biên dịch, mô phỏng & vẽ biểu đồ
+│   ├── run_sim.bat                           # Script Windows Batch chạy kiểm thử 8 kịch bản cơ bản
+│   ├── run_benchmarks.bat                    # Script chạy toàn bộ regression + benchmark + vẽ biểu đồ
+│   └── plot_benchmarks.py                    # Script Python/Matplotlib xuất 5 biểu đồ vector PDF
 │
-├── docs/                                     # Hệ thống tài liệu lý thuyết, thiết kế RTL và kiểm thử
+├── waves/                                    # Cấu hình quan sát dạng sóng GTKWave cho 8 kịch bản
+│   └── bieu_do_1.gtkw .. bieu_do_5.gtkw
+│
+├── docs/                                     # Tài liệu lý thuyết, thiết kế RTL, kiểm thử & yêu cầu
 │   ├── 01_Co_So_Ly_Thuyet_Bo_Nho_Dem_Cache.md
 │   ├── 02_Thiet_Ke_Vi_Kien_Truc_RTL_va_FSM.md
-│   └── 03_Kiem_Thu_va_Phan_Tich_Ket_Qua.md
+│   ├── 03_Kiem_Thu_va_Phan_Tich_Ket_Qua.md
+│   └── 04_Yeu_Cau_Bao_Cao_va_Thuyet_Trinh.md
 │
+├── baocao/                                   # Báo cáo cuối kỳ LaTeX (chuẩn APA 7th + trích dẫn IEEE)
+├── slide/                                    # Bài thuyết trình Beamer LaTeX
 ├── .gitignore                                # Loại trừ file biên dịch/sóng tạm (*.out, *.vcd, *.log)
 └── README.md                                 # Tài liệu tổng quan dự án (file này)
 ```
@@ -226,13 +241,13 @@ Với mô hình DRAM trong [`sim/main_memory_model.v`](sim/main_memory_model.v) 
 
 **Cách 1 — Chạy nhanh bằng script (Windows):**
 ```powershell
-cd B:\KTMT\project_KTMT
+cd B:\project_KTMT
 .\scripts\run_sim.bat
 ```
 
 **Cách 2 — Chạy trực tiếp từng lệnh (dùng được ngay kể cả khi chưa thêm vào `PATH`):**
 ```powershell
-cd B:\KTMT\project_KTMT
+cd B:\project_KTMT
 C:\iverilog\bin\iverilog.exe -I rtl -o sim/cache_sim.out rtl/cache_top.v rtl/cache_controller.v rtl/tag_array.v rtl/data_array.v rtl/lru_logic.v sim/main_memory_model.v sim/tb_cache_top.v
 C:\iverilog\bin\vvp.exe sim/cache_sim.out
 ```
@@ -243,14 +258,14 @@ iverilog -I rtl -o sim/cache_sim.out rtl/cache_top.v rtl/cache_controller.v rtl/
 vvp sim/cache_sim.out
 ```
 
-Sau khi chạy xong, file mô phỏng `sim/cache_sim.out` và file dạng sóng `cache_sim.vcd` sẽ được tạo tại thư mục gốc `B:\KTMT\project_KTMT`.
+Sau khi chạy xong, file mô phỏng `sim/cache_sim.out` và file dạng sóng `cache_sim.vcd` sẽ được tạo tại thư mục gốc `B:\project_KTMT`.
 
 ### 6.3. Mở biểu đồ sóng trên GTKWave (Copy & chạy ngay)
 
 **Trên Windows (chưa cần thêm `PATH`):**
 ```powershell
-cd B:\KTMT\project_KTMT
-C:\iverilog\gtkwave\bin\gtkwave.exe cache_sim.vcd
+cd B:\project_KTMT
+C:\iverilog\gtkwave\bin\gtkwave.exe cache_sim.vcd waves/bieu_do_1.gtkw
 ```
 
 *(Hoặc nếu `gtkwave` đã có trong `PATH` / Linux / macOS:)*
@@ -265,9 +280,16 @@ gtkwave cache_sim.vcd
 
 Các nhóm tín hiệu khuyến nghị quan sát:
 - **Giao diện CPU (`tb_cache_top.u_dut`):** `clk`, `rst_n`, `cpu_req`, `cpu_we`, `cpu_addr[31:0]`, `cpu_wdata[31:0]`, `cpu_rdata[31:0]`, `cpu_ready`
-- **FSM & Hit/Miss/LRU (`tb_cache_top.u_dut` / `u_lru_logic`):** `state_out[2:0]`, `hit_out`, `miss_out`, `hit0`, `hit1`, `victim_way`, `lru_bit`, `lru_update`, `access_way`
+- **FSM & Hit/Miss/LRU (`tb_cache_top.u_dut` / `u_lru_logic`):** `state_out[2:0]`, `hit_out`, `miss_out`, `hit0`, `hit1`, `victim_way`, `lru_bit`, `lru_update`, `lru_access_way`
 - **Mảng Tag/Cờ (`tb_cache_top.u_dut`):** `valid0`, `dirty0`, `tag0[20:0]`, `valid1`, `dirty1`, `tag1[20:0]`
-- **Giao diện DRAM (`tb_cache_top.u_main_memory`):** `mem_req`, `mem_we`, `mem_addr[31:0]`, `mem_wdata[127:0]`, `mem_rdata[127:0]`, `mem_ready`, `busy`, `latency_counter[3:0]`
+- **Giao diện DRAM (`tb_cache_top.u_main_memory`):** `mem_req`, `mem_we`, `mem_addr[31:0]`, `mem_wdata[127:0]`, `mem_rdata[127:0]`, `mem_ready`, `busy`, `latency_counter[7:0]`
+
+### 6.4. Chạy bộ Benchmark so sánh & vẽ biểu đồ
+```powershell
+cd B:\project_KTMT
+.\scripts\run_benchmarks.bat
+python scripts\plot_benchmarks.py
+```
 
 ---
 
@@ -312,6 +334,29 @@ Testbench [`sim/tb_cache_top.v`](sim/tb_cache_top.v) tạo xung nhịp **100 MHz
 > **Đối chiếu công thức AMAT:**  
 > Tổng `141` chu kỳ trên `26` lần truy cập gồm `15` Hit (`15 × 1 = 15` chu kỳ), `9` Clean Miss (`9 × 10 = 90` chu kỳ) và `2` Dirty Write-Back Miss (`2 × 18 = 36` chu kỳ). Do đó $\text{AMAT} = 141 / 26 \approx 5.42\text{ chu kỳ}$ (`54.23 ns` ở `100 MHz`).
 
+### Benchmark so sánh Có Cache vs Không có Cache (`L=6`, `100 MHz`)
+
+| Workload | Hit Rate | Cache (ck) | No-Cache (ck) | Speedup | Giảm Tx DRAM |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `W1_Sequential_8KB` | 75.00% | 6,656 | 16,384 | **2.46×** | 75.00% |
+| `W2_HotLoop_2KB` | 93.75% | 3,200 | 16,384 | **5.12×** | 93.75% |
+| `W3_Strided_64B_8KB` | 0.00% | 11,736 | 8,192 | 0.70× | -18.26% |
+| `W4_WriteHeavy_2KB` | 87.50% | 2,176 | 8,192 | **3.76×** | 87.50% |
+| `W5_Conflict2Way_2KB` | 96.88% | 1,312 | 8,192 | **6.24×** | 96.88% |
+| `W6_Random_32KB` | 9.08% | 11,163 | 8,192 | 0.73× | -12.40% |
+
+*(Khi tăng độ trễ DRAM từ `L=4` đến `L=15`, Speedup của `W2` tăng từ `4.17×` lên `8.00×` và `W5` tăng từ `4.92×` lên `10.88×`.)*
+
+### Benchmark so sánh 4 thuật toán thay thế (4 KB 2-Way, `L=6`)
+
+| Workload | True LRU (128b) | FIFO (128b) | Random LFSR (16b) | LFU 4-bit (1,152b) |
+| :--- | :---: | :---: | :---: | :---: |
+| `R1_Recency_HotCold` | **48.44%** (78.24 µs) | 25.00% (98.56 µs) | 24.51% (99.33 µs) | **48.44%** (78.24 µs) |
+| `R2_Freq_BurstScan` | 60.94% (56.48 µs) | 60.94% (56.48 µs) | 65.14% (51.73 µs) | **73.44%** (44.96 µs) |
+| `R3_Cyclic_Thrash` | 0.00% (105.92 µs) | 0.00% (105.92 µs) | **32.44%** (76.33 µs) | 0.00% (105.92 µs) |
+| `R4_Phase_Shift` | **95.31%** (14.56 µs) | **95.31%** (14.56 µs) | 94.34% (15.94 µs) | 23.44% (87.20 µs) |
+| `R5_Mixed_Zipf` | 81.30% (57.99 µs) | 80.32% (61.47 µs) | 80.47% (60.56 µs) | **81.98%** (55.45 µs) |
+
 ---
 
 ## 8. Hệ Thống Tài Liệu Kỹ Thuật
@@ -319,7 +364,8 @@ Testbench [`sim/tb_cache_top.v`](sim/tb_cache_top.v) tạo xung nhịp **100 MHz
 Thư mục [`docs/`](docs/) cung cấp bộ tài liệu lý thuyết và thiết kế chi tiết bám sát toàn bộ mã nguồn của đồ án:
 1. [**01_Co_So_Ly_Thuyet_Bo_Nho_Dem_Cache.md**](docs/01_Co_So_Ly_Thuyet_Bo_Nho_Dem_Cache.md): Nguyên lý cục bộ, các phương pháp ánh xạ, giải mã địa chỉ 32-bit kèm ví dụ thực tế trong testbench, ngân sách bit SRAM (`38,784 bits`), chính sách ghi và công thức AMAT.
 2. [**02_Thiet_Ke_Vi_Kien_Truc_RTL_va_FSM.md**](docs/02_Thiet_Ke_Vi_Kien_Truc_RTL_va_FSM.md): Chi tiết các module RTL, sơ đồ FSM 5 trạng thái, phân tích định thời từng chu kỳ và cơ chế bắt tay chống giao dịch ảo trên bus DRAM.
-3. [**03_Kiem_Thu_va_Phan_Tich_Ket_Qua.md**](docs/03_Kiem_Thu_va_Phan_Tich_Ket_Qua.md): Diễn giải chi tiết trạng thái `Set`/`Way`/`Dirty`/`LRU` qua 8 kịch bản kiểm thử, phân rã số liệu hiệu năng và hướng dẫn xem dạng sóng trên GTKWave.
+3. [**03_Kiem_Thu_va_Phan_Tich_Ket_Qua.md**](docs/03_Kiem_Thu_va_Phan_Tich_Ket_Qua.md): Diễn giải chi tiết trạng thái `Set`/`Way`/`Dirty`/`LRU` qua 8 kịch bản kiểm thử, bộ benchmark mở rộng và hướng dẫn xem dạng sóng trên GTKWave.
+4. [**04_Yeu_Cau_Bao_Cao_va_Thuyet_Trinh.md**](docs/04_Yeu_Cau_Bao_Cao_va_Thuyet_Trinh.md): Tổng hợp yêu cầu cấu trúc, định dạng chuẩn APA, trích dẫn IEEE cho báo cáo cuối kỳ và nội dung bắt buộc cho bài thuyết trình.
 
 ---
 

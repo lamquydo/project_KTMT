@@ -20,7 +20,7 @@ module main_memory_model #(
 
     reg [`LINE_WIDTH-1:0] mem_storage [0:MEM_LINES-1];
 
-    reg [3:0]              latency_counter;
+    reg [7:0]              latency_counter;
     reg                    busy;
     reg                    latched_we;
     reg [13:0]             latched_line_idx;
@@ -45,7 +45,7 @@ module main_memory_model #(
     // Mô phỏng độ trễ truy cập DRAM và phát xung mem_ready 1 chu kỳ khi xong
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            latency_counter  <= 4'd0;
+            latency_counter  <= 8'd0;
             busy             <= 1'b0;
             latched_we       <= 1'b0;
             latched_line_idx <= 14'd0;
@@ -59,7 +59,7 @@ module main_memory_model #(
                 // Chỉ nhận yêu cầu mới khi mem_ready đã hạ về 0
                 if (mem_req && !mem_ready) begin
                     busy             <= 1'b1;
-                    latency_counter  <= 4'd1;
+                    latency_counter  <= 8'd1;
                     latched_we       <= mem_we;
                     latched_line_idx <= line_idx;
                     latched_wdata    <= mem_wdata;
@@ -70,7 +70,7 @@ module main_memory_model #(
                 end else begin
                     busy            <= 1'b0;
                     mem_ready       <= 1'b1;
-                    latency_counter <= 4'd0;
+                    latency_counter <= 8'd0;
 
                     if (latched_we) begin
                         mem_storage[latched_line_idx] <= latched_wdata;

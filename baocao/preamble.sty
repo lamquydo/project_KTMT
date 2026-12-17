@@ -144,19 +144,19 @@
     \par\vspace{4pt}{\raggedright\footnotesize\textit{Ghi chú.} #1\par}%
 }
 
-% 7. Header & Footer chuẩn APA 7th: Running Head căn trái, số trang góc trên phải
+% 7. Header & Footer: Running Head căn trái, số trang căn giữa ở dưới
 \RequirePackage{fancyhdr}
-\newcommand{\aparunninghead}{THIẾT KẾ VÀ ĐÁNH GIÁ BỘ ĐIỀU KHIỂN CACHE 4KB}
+\newcommand{\aparunninghead}{MÔ PHỎNG CACHE SỬ DỤNG VERILOG}
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\footnotesize\color{black!75}\aparunninghead}
-\fancyhead[R]{\footnotesize\thepage}
+\fancyfoot[C]{\footnotesize\thepage}
 \renewcommand{\headrulewidth}{0pt}
 \renewcommand{\footrulewidth}{0pt}
 \fancypagestyle{plain}{%
     \fancyhf{}%
     \fancyhead[L]{\footnotesize\color{black!75}\aparunninghead}%
-    \fancyhead[R]{\footnotesize\thepage}%
+    \fancyfoot[C]{\footnotesize\thepage}%
     \renewcommand{\headrulewidth}{0pt}%
     \renewcommand{\footrulewidth}{0pt}%
 }
@@ -169,6 +169,6 @@
     citecolor=teal!55!black,
     urlcolor=blue!60!black,
     bookmarksnumbered=true,
-    pdftitle={Thiet ke, mo phong va danh gia hieu nang bo dieu khien Cache 4KB 2-Way Set-Associative bang Verilog},
+    pdftitle={Mo phong Cache su dung Verilog},
     pdfauthor={Nhom 3 - Khoa Toan Tin - Dai hoc Bach khoa Ha Noi}
 }

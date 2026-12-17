@@ -50,9 +50,13 @@
 
         \begin{column}{0.52\textwidth}
             \begin{block}{Hai Chính Sách Quản Lý Bộ Nhớ}
+                \scriptsize
                 \begin{enumerate}
-                    \item \textbf{Write-Back}
-                    \item \textbf{Write-Allocate}
+                    \setlength{\itemsep}{0.45em}
+                    \item \textbf{Write-Back} (so với \textit{Write-Through}):\\
+                    Khi Write Hit chỉ ghi vào SRAM và bật \texttt{Dirty = 1}, chỉ đẩy về DRAM khi dòng bị trục xuất $\rightarrow$ giảm mạnh lưu lượng ghi bus DRAM.
+                    \item \textbf{Write-Allocate} (so với \textit{No-Write-Allocate}):\\
+                    Khi Write Miss nạp cả dòng 16\,B từ DRAM vào Cache rồi trộn Word ghi mới (\texttt{merged\_line}) và bật \texttt{Dirty = 1} $\rightarrow$ tận dụng tính cục bộ cho các truy cập kế tiếp.
                 \end{enumerate}
             \end{block}
         \end{column}

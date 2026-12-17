@@ -1,6 +1,6 @@
 # Tài Liệu 01: Cơ Sở Lý Thuyết Bộ Nhớ Đệm (Cache) & Ánh Xạ Vào Thiết Kế Đồ Án
 
-Tài liệu này giúp sinh viên nắm vững toàn bộ nền tảng lý thuyết về bộ nhớ đệm (**Cache Memory**) theo trình tự từ trực giác đến công thức, và **ánh xạ trực tiếp từng khái niệm vào mã nguồn Verilog RTL** của đồ án **4KB 2-Way Set-Associative Cache Controller**.
+Tài liệu này giúp sinh viên nắm vững toàn bộ nền tảng lý thuyết về bộ nhớ đệm (**Cache Memory**) theo trình tự từ trực giác đến công thức, và **ánh xạ trực tiếp từng khái niệm vào mã nguồn Verilog RTL** của đồ án **Mô phỏng Cache sử dụng Verilog** (*4KB 2-Way Set-Associative Cache Controller*).
 
 ---
 

@@ -1,4 +1,5 @@
 \section{IV. Kiểm thử và đánh giá hiệu năng}
+\subsection{4.1 Kiểm thử chức năng 8 kịch bản}
 
 \begin{frame}{4.1 Môi trường kiểm thử \& mục tiêu đánh giá}
 \begin{columns}[T,onlytextwidth]
@@ -53,7 +54,7 @@
   \column{0.52\textwidth}
   \scriptsize
   \begin{block}{Mẫu kiểm tra dữ liệu và độ trễ}
-\begin{lstlisting}
+\begin{lstlisting}[style=verilogcode]
 @(posedge clk);
 #1;
 while (!cpu_ready) begin
@@ -91,7 +92,7 @@ if (cpu_rdata !== expected_data)
 \hline
 6 & Conflict Miss, Clean Eviction & Truy cập dòng mới tại \texttt{0x4000} & Clean Miss, 10 chu kỳ \\
 \hline
-7 & Thrashing tại Set 10 & Chuỗi A $\to$ B $\to$ A $\to$ B $\to$ A & 4 Miss, 1 Hit \\
+7 & Thrashing tại Set 10 & Chuỗi A $\to$ B $\to$ A $\to$ C $\to$ B & 4 Miss, 1 Hit \\
 \hline
 8 & Ranh giới Set 63/127 & Đọc 4 Word tại mỗi Set biên & 2 Miss + 6 Hit \\
 \hline
@@ -233,7 +234,7 @@ if (cpu_rdata !== expected_data)
 \end{columns}
 \end{frame}
 
-\begin{frame}{4.7 Kịch bản 4 : Write Miss -- Write-Allocate}
+\begin{frame}{4.7 Kịch bản 4: Write Miss -- Write-Allocate}
 \scriptsize
 \begin{columns}[T,onlytextwidth]
   \column{0.49\textwidth}
@@ -252,7 +253,7 @@ if (cpu_rdata !== expected_data)
 
 \vspace{0.6em}
 \centering
-\includegraphics[width=0.70\textwidth,height=0.40\textheight,keepaspectratio]{\detokenize{figures/anhcuanhan/Ảnh slide/Picture1.png}}
+\includegraphics[width=0.70\textwidth,height=0.40\textheight,keepaspectratio]{figures/anhcuanhan/anh_slide/Picture1.png}
 
 \vspace{0.2em}
 \scriptsize Code kiểm tra Write-Allocate và đọc lại các Word trong dòng.
@@ -274,7 +275,7 @@ if (cpu_rdata !== expected_data)
 
   \column{0.64\textwidth}
   \centering
-  \includegraphics[width=\linewidth,height=0.49\textheight,keepaspectratio]{\detokenize{figures/anhcuanhan/Ảnh slide/Picture2.png}}
+  \includegraphics[width=\linewidth,height=0.49\textheight,keepaspectratio]{figures/anhcuanhan/anh_slide/Picture2.png}
   \vspace{0.1em}
 
   \scriptsize Dạng sóng cho thấy nạp dòng, cập nhật Way 1 và trả dữ liệu cho CPU.
@@ -297,15 +298,15 @@ if (cpu_rdata !== expected_data)
 
   \column{0.55\textwidth}
   \centering
-  \includegraphics[width=\linewidth,height=0.24\textheight,keepaspectratio]{\detokenize{figures/anhcuanhan/Ảnh slide/Picture3.png}}
+  \includegraphics[width=\linewidth,height=0.24\textheight,keepaspectratio]{figures/anhcuanhan/anh_slide/Picture3.png}
 
-  \includegraphics[width=\linewidth,height=0.27\textheight,keepaspectratio]{\detokenize{figures/anhcuanhan/Ảnh slide/Picture4.png}}
+  \includegraphics[width=\linewidth,height=0.27\textheight,keepaspectratio]{figures/anhcuanhan/anh_slide/Picture4.png}
 
   {\tiny Code kiểm tra hai lần Dirty Write-Back về DRAM.}
 \end{columns}
 \end{frame}
 
-\begin{frame}{4.8 Kịch bản 5 : Dirty Write-Back lần hai}
+\begin{frame}{4.8 Kịch bản 5: Dirty Write-Back lần hai}
 \begin{columns}[T,onlytextwidth]
   \column{0.40\textwidth}
   \scriptsize
@@ -317,14 +318,14 @@ if (cpu_rdata !== expected_data)
   \end{block}
   \column{0.58\textwidth}
   \centering
-  \includegraphics[width=\linewidth,height=0.48\textheight,keepaspectratio]{\detokenize{figures/anhcuanhan/Ảnh slide/Picture5.png}}
+  \includegraphics[width=\linewidth,height=0.48\textheight,keepaspectratio]{figures/anhcuanhan/anh_slide/Picture5.png}
   \vspace{0.15em}
 
   \scriptsize Dạng sóng thể hiện hai pha Dirty Write-Back và Fetch liên tiếp.
 \end{columns}
 \end{frame}
 
-\begin{frame}{4.9 Kịch bản 6 : Conflict Miss với nạn nhân sạch}
+\begin{frame}{4.9 Kịch bản 6: Conflict Miss với nạn nhân sạch}
 \scriptsize
 \begin{columns}[T,onlytextwidth]
   \column{0.49\textwidth}
@@ -343,7 +344,7 @@ if (cpu_rdata !== expected_data)
 
 \vspace{0.35em}
 \centering
-\includegraphics[width=0.74\textwidth,height=0.40\textheight,keepaspectratio]{\detokenize{figures/anhcuanhan/Ảnh slide/Picture6.png}}
+\includegraphics[width=0.74\textwidth,height=0.40\textheight,keepaspectratio]{figures/anhcuanhan/anh_slide/Picture6.png}
 
 \vspace{0.2em}
 \scriptsize Code xác nhận Clean Conflict Miss bỏ qua Write-Back.
@@ -366,14 +367,14 @@ if (cpu_rdata !== expected_data)
 
   \column{0.64\textwidth}
   \centering
-  \includegraphics[width=\linewidth,height=0.48\textheight,keepaspectratio]{\detokenize{figures/anhcuanhan/Ảnh slide/Picture7.png}}
+  \includegraphics[width=\linewidth,height=0.48\textheight,keepaspectratio]{figures/anhcuanhan/anh_slide/Picture7.png}
   \vspace{0.1em}
 
   \scriptsize Dạng sóng của Clean Conflict Miss tại Set 0.
 \end{columns}
 \end{frame}
 
-\begin{frame}{4.10 Kịch bản 7 : Benchmark Mục 5.4 -- Set 10}
+\begin{frame}{4.10 Kịch bản 7: Benchmark Mục 5.4 -- Set 10}
 \begin{columns}[T,onlytextwidth]
   \column{0.45\textwidth}
   \scriptsize
@@ -391,15 +392,15 @@ if (cpu_rdata !== expected_data)
 
   \column{0.55\textwidth}
   \centering
-  \includegraphics[width=\linewidth,height=0.40\textheight,keepaspectratio]{\detokenize{figures/anhcuanhan/Ảnh slide/Picture8.png}}
+  \includegraphics[width=\linewidth,height=0.40\textheight,keepaspectratio]{figures/anhcuanhan/anh_slide/Picture8.png}
 
   \scriptsize Code chạy chuỗi benchmark A $\to$ B $\to$ A $\to$ C $\to$ B.
 \end{columns}
 \end{frame}
 
-\begin{frame}{4.10 Kịch bản 7 : Dạng sóng và nhận xét}
+\begin{frame}{4.10 Kịch bản 7: Dạng sóng và nhận xét}
 \centering
-\includegraphics[width=0.88\textwidth,height=0.43\textheight,keepaspectratio]{\detokenize{figures/anhcuanhan/Ảnh slide/Picture9.png}}
+\includegraphics[width=0.88\textwidth,height=0.43\textheight,keepaspectratio]{figures/anhcuanhan/anh_slide/Picture9.png}
 
 \vspace{0.15em}
 \begin{block}{Kết luận benchmark}
@@ -423,7 +424,7 @@ if (cpu_rdata !== expected_data)
 
   \column{0.55\textwidth}
   \centering
-  \includegraphics[width=\linewidth,height=0.40\textheight,keepaspectratio]{\detokenize{figures/anhcuanhan/Ảnh slide/Picture10.png}}
+  \includegraphics[width=\linewidth,height=0.40\textheight,keepaspectratio]{figures/anhcuanhan/anh_slide/Picture10.png}
 
   \scriptsize Code quét các Word tại Set 63 và Set 127.
 \end{columns}
@@ -431,7 +432,7 @@ if (cpu_rdata !== expected_data)
 
 \begin{frame}{4.11 Kịch bản 8: Dạng sóng kiểm tra Index}
 \centering
-\includegraphics[width=0.90\textwidth,height=0.43\textheight,keepaspectratio]{\detokenize{figures/anhcuanhan/Ảnh slide/Picture11.png}}
+\includegraphics[width=0.90\textwidth,height=0.43\textheight,keepaspectratio]{figures/anhcuanhan/anh_slide/Picture11.png}
 
 \vspace{0.15em}
 \begin{block}{Nhận xét}
@@ -466,9 +467,119 @@ if (cpu_rdata !== expected_data)
 
   \column{0.47\textwidth}
   \centering
-  \includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]{\detokenize{figures/anhcuanhan/Ảnh slide/Picture12.png}}
+  \includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]{figures/anhcuanhan/anh_slide/Picture12.png}
   \vspace{0.15em}
 
   \scriptsize Báo cáo định lượng từ testbench; cả 8 kịch bản đều PASS.
+\end{columns}
+\end{frame}
+
+\subsection{4.2 So sánh Có Cache và Không có Cache}
+
+\begin{frame}{4.13 So sánh Có Cache và Không có Cache (L=6, 100\,MHz)}
+\begin{columns}[T,onlytextwidth]
+  \column{0.50\textwidth}
+  \tiny
+  \begin{block}{Kết quả 6 tập tải (\texttt{tb\_cache\_vs\_nocache.v})}
+    \centering
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{l r r r r}
+      \toprule
+      \textbf{Workload} & \textbf{HR} & \textbf{AMAT} & \textbf{NoC} & \textbf{Speedup} \\
+      \midrule
+      W1\_Sequential\_8KB   & 75.00\% & 3.25 & 8.00 & \textbf{2.46$\times$} \\
+      W2\_HotLoop\_2KB      & 93.75\% & 1.56 & 8.00 & \textbf{5.12$\times$} \\
+      W3\_Strided\_64B\_8KB & 0.00\%  & 11.46 & 8.00 & 0.70$\times$ \\
+      W4\_WriteHeavy\_2KB   & 87.50\% & 2.12 & 8.00 & \textbf{3.76$\times$} \\
+      W5\_Conflict2Way\_2KB & 96.88\% & 1.28 & 8.00 & \textbf{6.24$\times$} \\
+      W6\_Random\_32KB      & 9.08\%  & 10.90 & 8.00 & 0.73$\times$ \\
+      \bottomrule
+    \end{tabular}
+  \end{block}
+  \begin{block}{Nhận xét}
+    Tải có tính cục bộ đạt tăng tốc $2.46\times\text{--}6.24\times$, giảm $75\%\text{--}96.88\%$ giao dịch DRAM; W3/W6 chậm hơn ($0.70\times\text{--}0.73\times$) do ngưỡng hòa vốn cục bộ.
+  \end{block}
+
+  \column{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth,height=0.52\textheight,keepaspectratio]{figures/benchmarks/cache_vs_nocache_time.pdf}
+  \vspace{0.15em}
+
+  \scriptsize Tổng thời gian xử lý ($\mu$s) tại $L=6$ ($80\,\text{ns}$).
+\end{columns}
+\end{frame}
+
+\begin{frame}{4.14 Độ nhạy hiệu năng theo độ trễ DRAM (60--170\,ns)}
+\begin{columns}[T,onlytextwidth]
+  \column{0.49\textwidth}
+  \centering
+  \includegraphics[width=\linewidth,height=0.48\textheight,keepaspectratio]{figures/benchmarks/cache_vs_nocache_amat.pdf}
+  \vspace{0.1em}
+
+  \scriptsize AMAT (chu kỳ) và Hit Rate (\%) trên 6 tập tải.
+
+  \column{0.49\textwidth}
+  \centering
+  \includegraphics[width=\linewidth,height=0.48\textheight,keepaspectratio]{figures/benchmarks/latency_sensitivity.pdf}
+  \vspace{0.1em}
+
+  \scriptsize Speedup khi tăng $L \in \{4,6,10,15\}$: W2 đạt $8.00\times$, W5 đạt $10.88\times$.
+\end{columns}
+\end{frame}
+
+\subsection{4.3 So sánh 4 thuật toán thay thế đẳng dung lượng 4 KB}
+
+\begin{frame}{4.15 Chi phí phần cứng \& Tỷ lệ Hit 4 thuật toán thay thế}
+\begin{columns}[T,onlytextwidth]
+  \column{0.48\textwidth}
+  \tiny
+  \begin{block}{Chi phí siêu dữ liệu phần cứng}
+    \centering
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{1.18}
+    \begin{tabular}{l r l}
+      \toprule
+      \textbf{Thuật toán} & \textbf{Số bit} & \textbf{Cấu trúc} \\
+      \midrule
+      True LRU      & 128   & $128 \times 1\,\text{b}$ (\texttt{lru\_mem}) \\
+      FIFO          & 128   & $128 \times 1\,\text{b}$ (\texttt{fifo\_ptr}) \\
+      Random (LFSR) & 16    & $1 \times 16\,\text{b}$ LFSR chung \\
+      LFU (4-bit)   & 1,152 & $128\times 2\times 4\,\text{b} + 128\,\text{b}$ \\
+      \bottomrule
+    \end{tabular}
+  \end{block}
+  \begin{block}{Hành vi trên 5 tập tải R1--R5}
+    True LRU dẫn đầu R1 ($48.44\%$) và R4 ($95.31\%$); LFU thắng R2 ($73.44\%$) nhưng sụp đổ ở R4 ($23.44\%$); Random phá chu kỳ R3 ($32.44\%$).
+  \end{block}
+
+  \column{0.50\textwidth}
+  \centering
+  \includegraphics[width=\linewidth,height=0.52\textheight,keepaspectratio]{figures/benchmarks/repl_hitrate_compare.pdf}
+  \vspace{0.15em}
+
+  \scriptsize Tỷ lệ Hit (\%) của 4 thuật toán trên R1--R5.
+\end{columns}
+\end{frame}
+
+\begin{frame}{4.16 Thời gian xử lý 4 thuật toán thay thế \& Đánh giá}
+\begin{columns}[T,onlytextwidth]
+  \column{0.52\textwidth}
+  \centering
+  \includegraphics[width=\linewidth,height=0.52\textheight,keepaspectratio]{figures/benchmarks/repl_time_compare.pdf}
+  \vspace{0.15em}
+
+  \scriptsize Tổng thời gian xử lý ($\mu$s, $100\,\text{MHz}$, $L=6$).
+
+  \column{0.46\textwidth}
+  \scriptsize
+  \begin{block}{Tổng kết đánh giá đẳng dung lượng}
+    \begin{itemize}
+      \setlength{\itemsep}{0.32em}
+      \item \textbf{True LRU:} Cân bằng tối ưu nhất giữa hiệu năng và chi phí ($128\,\text{bit}$), mạnh ở R1 ($78.24\,\mu\text{s}$), R4 ($14.56\,\mu\text{s}$), R5 ($57.99\,\mu\text{s}$).
+      \item \textbf{LFU 4-bit:} Tốn gấp $9\times$ phần cứng ($1{,}152\,\text{bit}$), dễ bị \textit{cache pollution} khi đổi pha R4 ($87.20\,\mu\text{s}$).
+      \item \textbf{Random LFSR:} Rẻ nhất ($16\,\text{bit}$), phá được chu kỳ R3 ($76.33\,\mu\text{s}$).
+    \end{itemize}
+  \end{block}
 \end{columns}
 \end{frame}
