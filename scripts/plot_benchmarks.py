@@ -94,7 +94,6 @@ def plot_cache_vs_nocache_time(rows: list[dict]) -> None:
                 fontsize=7.3, fontweight="bold", color="#154360")
 
     ax.set_ylabel("Tổng thời gian xử lý (µs @ 100 MHz)")
-    ax.set_title("So sánh thời gian xử lý: Có Cache và Không có Cache (LATENCY_CYCLES = 6)")
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
     ax.set_ylim(0, max(max(nc_time), max(c_time)) * 1.24)
@@ -164,7 +163,6 @@ def plot_latency_sensitivity() -> None:
     ax.axhline(1.0, color="#555555", linestyle="--", linewidth=1.1, label="Ngưỡng hòa vốn (1.0x)")
     ax.set_xlabel("Độ trễ giao dịch DRAM (ns @ 100 MHz)")
     ax.set_ylabel("Hệ số tăng tốc Speedup (×)")
-    ax.set_title("Độ nhạy hệ số tăng tốc của Cache theo độ trễ DRAM")
     ax.set_xticks(dram_ns)
     ax.legend(loc="upper left", fontsize=7.6, ncol=2, frameon=True)
     ax.set_axisbelow(True)
@@ -193,7 +191,6 @@ def plot_replacement_compare(rows: list[dict]) -> None:
                     f"{b.get_height():.1f}", ha="center", va="bottom", fontsize=6.6, rotation=90)
 
     ax.set_ylabel("Tổng thời gian xử lý (µs @ 100 MHz)")
-    ax.set_title("So sánh thời gian xử lý giữa các thuật toán thay thế trên 5 kịch bản tải")
     ax.set_xticks(x)
     ax.set_xticklabels([R_LABELS.get(wl, wl) for wl in workloads])
     ax.set_ylim(0, max_t * 1.38)
@@ -213,7 +210,6 @@ def plot_replacement_compare(rows: list[dict]) -> None:
                     f"{b.get_height():.1f}", ha="center", va="bottom", fontsize=6.6, rotation=90)
 
     ax.set_ylabel("Tỷ lệ trúng đệm Hit Rate (%)")
-    ax.set_title("So sánh tỷ lệ Hit giữa các thuật toán thay thế (4KB 2-Way Set-Associative)")
     ax.set_xticks(x)
     ax.set_xticklabels([R_LABELS.get(wl, wl) for wl in workloads])
     ax.set_ylim(0, 134)

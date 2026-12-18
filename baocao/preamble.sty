@@ -1,7 +1,8 @@
 \ProvidesPackage{preamble}[2026/12/16 APA 7th Report with IEEE Citations]
 
-% 1. Tiếng Việt và Font (12pt serif nhất quán theo chuẩn APA 7th)
+% 1. Tiếng Việt và Font (12pt serif vector nhất quán theo chuẩn APA 7th)
 \RequirePackage[utf8]{vietnam}
+\RequirePackage{lmodern}
 \RequirePackage{amsmath, amssymb, amsfonts}
 \RequirePackage{microtype}
 
@@ -53,6 +54,7 @@
 \AtBeginDocument{%
     \renewcommand{\listfigurename}{Danh mục hình vẽ}%
     \renewcommand{\listtablename}{Danh mục bảng biểu}%
+    \counterwithin{lstlisting}{chapter}%
 }
 
 \lstdefinestyle{verilogstyle}{
@@ -144,18 +146,15 @@
     \par\vspace{4pt}{\raggedright\footnotesize\textit{Ghi chú.} #1\par}%
 }
 
-% 7. Header & Footer: Running Head căn trái, số trang căn giữa ở dưới
+% 7. Header & Footer: Chỉ hiển thị số trang căn giữa ở dưới
 \RequirePackage{fancyhdr}
-\newcommand{\aparunninghead}{MÔ PHỎNG CACHE SỬ DỤNG VERILOG}
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\footnotesize\color{black!75}\aparunninghead}
 \fancyfoot[C]{\footnotesize\thepage}
 \renewcommand{\headrulewidth}{0pt}
 \renewcommand{\footrulewidth}{0pt}
 \fancypagestyle{plain}{%
     \fancyhf{}%
-    \fancyhead[L]{\footnotesize\color{black!75}\aparunninghead}%
     \fancyfoot[C]{\footnotesize\thepage}%
     \renewcommand{\headrulewidth}{0pt}%
     \renewcommand{\footrulewidth}{0pt}%

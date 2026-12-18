@@ -4,8 +4,6 @@
 \chapter{Giới thiệu}
 \label{chap:intro}
 
-Chương~\ref{chap:intro} giới thiệu tên dự án, bối cảnh bài toán thiết kế phần cứng, các yêu cầu kỹ thuật của hệ thống bộ nhớ đệm cùng cơ sở lý thuyết kiến trúc máy tính làm nền tảng cho quá trình mô hình hóa, triển khai RTL và đánh giá hiệu năng.
-
 \section{Tên dự án, bối cảnh và mô tả bài toán}
 
 Đề tài của Nhóm 3 là \textbf{``Mô phỏng Cache sử dụng Verilog''}. Trong kiến trúc máy tính hiện đại, tốc độ xử lý của bộ vi xử lý CPU tăng nhanh hơn rất nhiều so với tốc độ giảm độ trễ của bộ nhớ chính DRAM, vốn được tối ưu cho mật độ lưu trữ cao và chi phí thấp trên mỗi bit. Khoảng cách tốc độ ngày càng nới rộng này tạo ra hiện tượng nghẽn cổ chai kinh điển được gọi là bức tường bộ nhớ \cite{wulf_mckee_1995, patterson_hennessy_cod, hennessy_patterson_caqa}. Nếu CPU phải truy cập trực tiếp xuống DRAM cho mọi lệnh đọc hoặc ghi dữ liệu, hàng chục chu kỳ xung nhịp sẽ bị tiêu tốn ở trạng thái dừng chờ, làm suy giảm mạnh thông lượng thực thi.
@@ -122,7 +120,5 @@ Khi đối chiếu với cấu hình không có Cache ($T_{\text{no-cache}}$ chu
 \text{Speedup} = \frac{T_{\text{total, no-cache}}}{T_{\text{total, cache}}} = \frac{\text{AMAT}_{\text{no-cache}}}{\text{AMAT}_{\text{cache}}}
 \end{equation}
 
-\section{Bố cục phần còn lại của báo cáo}
-Phần tiếp theo gồm: \textbf{Chương~\ref{chap:methodology} (Phương pháp luận)} trình bày ngôn ngữ Verilog HDL, công cụ triển khai, thiết kế các khối RTL (Datapath, SRAM, FSM Controller, True LRU, DRAM và hệ đối chứng) cùng phương pháp thực nghiệm; \textbf{Chương~\ref{chap:results} (Kết quả và bàn luận)} phân tích kết quả kiểm chứng $8$ kịch bản trên GTKWave, hai bộ benchmark hiệu năng, đánh giá năng lực làm chủ công cụ, hạn chế và hướng phát triển; tiếp theo là \textbf{Tài liệu tham khảo} chuẩn IEEE và \textbf{Phụ lục~\ref{app:workplan}} trình bày kế hoạch làm việc của nhóm.
 
 \end{document}

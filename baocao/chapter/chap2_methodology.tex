@@ -226,7 +226,7 @@ Module \texttt{rtl/tag\_array.v} lưu siêu dữ liệu của $1$ Way gồm ba m
 \label{tab:tag_array_ports}
 \footnotesize
 \renewcommand{\arraystretch}{1.20}
-\begin{tabularx}{\textwidth}{l c c X}
+\begin{tabularx}{\textwidth}{l c c >{\raggedright\arraybackslash}X}
 \toprule
 \textbf{Cổng tín hiệu} & \textbf{Chiều} & \textbf{Độ rộng (bit)} & \textbf{Ý nghĩa hoạt động} \\
 \midrule
@@ -317,7 +317,7 @@ Tương ứng với mỗi Way, module \texttt{rtl/data\_array.v} lưu mảng \te
 \label{tab:data_array_ports}
 \footnotesize
 \renewcommand{\arraystretch}{1.20}
-\begin{tabularx}{\textwidth}{l c c X}
+\begin{tabularx}{\textwidth}{l c c >{\raggedright\arraybackslash}X}
 \toprule
 \textbf{Cổng tín hiệu} & \textbf{Chiều} & \textbf{Độ rộng (bit)} & \textbf{Chức năng chính} \\
 \midrule
@@ -502,7 +502,7 @@ Module \texttt{rtl/cache\_controller.v} đóng vai trò trung tâm điều phố
 \label{tab:ctrl_ports}
 \footnotesize
 \renewcommand{\arraystretch}{1.18}
-\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}p{4.5cm} c c X}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}p{4.5cm} c c >{\raggedright\arraybackslash}X}
 \toprule
 \textbf{Nhóm} & \textbf{Tín hiệu chính} & \textbf{Chiều} & \textbf{Bit} & \textbf{Vai trò điều phối} \\
 \midrule
@@ -734,7 +734,7 @@ Trên kiến trúc 2-Way Set-Associative, thứ tự thời gian giữa Way 0 v�
 \label{tab:lru_ports}
 \footnotesize
 \renewcommand{\arraystretch}{1.20}
-\begin{tabularx}{\textwidth}{l c c X}
+\begin{tabularx}{\textwidth}{l c c >{\raggedright\arraybackslash}X}
 \toprule
 \textbf{Cổng tín hiệu} & \textbf{Chiều} & \textbf{Độ rộng (bit)} & \textbf{Ý nghĩa và quy ước hoạt động} \\
 \midrule
@@ -847,7 +847,7 @@ Mô hình \texttt{sim/main\_memory\_model.v} giả lập bộ nhớ chính dung 
 \label{tab:dram_ports}
 \footnotesize
 \renewcommand{\arraystretch}{1.20}
-\begin{tabularx}{\textwidth}{l c c X}
+\begin{tabularx}{\textwidth}{l c c >{\raggedright\arraybackslash}X}
 \toprule
 \textbf{Cổng tín hiệu} & \textbf{Chiều} & \textbf{Độ rộng (bit)} & \textbf{Chức năng trong giao thức DRAM} \\
 \midrule
@@ -912,7 +912,7 @@ end
 \label{sec:exp_method}
 
 \subsection{Testbench tự kiểm tra và phương pháp đo định lượng}
-Tất cả các testbench tạo xung nhịp danh định $100\,\text{MHz}$ ($T_{\text{clk}} = 10\,\text{ns}$) bằng \texttt{always \#5 clk = \textasciitilde{}clk}. Trong \texttt{sim/tb\_cache\_top.v}, hai tác vụ \texttt{cpu\_read} và \texttt{cpu\_write} chờ sau cạnh lên xung nhịp một khoảng delta \texttt{\#1} trước khi lấy mẫu \texttt{cpu\_ready} và đối chiếu dữ liệu đọc về nhằm loại bỏ hoàn toàn nguy cơ \textit{race condition} (Đoạn mã~\ref{lst:tb_selfcheck}). Các bộ đếm phần cứng tự động đo tổng độ trễ tích cực $\sum_{i=1}^{N} L_i$, thời gian thực thi $T_{\text{exec}} = \text{Total Cycles} \times 10\,\text{ns}$, số chu kỳ stall $\sum_{i=1}^{N}(L_i - 1)$, AMAT, Speedup và tổng số giao dịch DRAM (số xung \texttt{mem\_ready = 1}).
+Tất cả các testbench tạo xung nhịp danh định $100\,\text{MHz}$ ($T_{\text{clk}} = 10\,\text{ns}$) bằng \texttt{always \#5 clk = \textasciitilde{}clk}. Trong \texttt{sim/tb\_cache\_top.v}, hai tác vụ \texttt{cpu\_read} và \texttt{cpu\_write} chờ sau cạnh lên xung nhịp một khoảng delta \texttt{\#1} trước khi lấy mẫu \texttt{cpu\_ready} và đối chiếu dữ liệu đọc về nhằm loại bỏ hoàn toàn nguy cơ \textit{race condition} (Đoạn mã~\ref{lst:tb_selfcheck}). Các bộ đếm phần cứng tự động đo tổng độ trễ tích cực $\sum_{i=1}^{N} L_i$, thời gian thực thi $T_{\text{exec}} = \text{Total Cycles} \times 10\,\text{ns}$, số chu kỳ stall $\sum_{i=1}^{N}(L_i - 1)$, AMAT, Speedup và tổng số giao dịch DRAM (số xung \texttt{mem\_ready = 1}); các lệnh biên dịch và chạy tự động được liệt kê trong Đoạn mã~\ref{lst:sim_cmds}.
 
 \begin{lstlisting}[style=verilogstyle, caption={Cơ chế lấy mẫu \texttt{\#1} chống race condition và tự kiểm tra trong \texttt{sim/tb\_cache\_top.v}}, label={lst:tb_selfcheck}]
 @(posedge clk); #1; cycles = cycles + 1;
@@ -927,7 +927,7 @@ if (rdata !== exp_data) begin
 end
 \end{lstlisting}
 
-\begin{lstlisting}[style=verilogstyle, language={}, numbers=none, caption={Lệnh biên dịch, chạy kiểm chứng chức năng và bộ benchmark tự động}]
+\begin{lstlisting}[style=verilogstyle, language={}, numbers=none, caption={Lệnh biên dịch, chạy kiểm chứng chức năng và bộ benchmark tự động}, label={lst:sim_cmds}]
 iverilog -I rtl -o sim/cache_sim.out rtl/cache_top.v rtl/cache_controller.v rtl/tag_array.v rtl/data_array.v rtl/lru_logic.v sim/main_memory_model.v sim/tb_cache_top.v
 vvp sim/cache_sim.out
 scripts\run_benchmarks.bat
