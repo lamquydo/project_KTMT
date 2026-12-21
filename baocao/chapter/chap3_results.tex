@@ -37,7 +37,7 @@ Testbench tự kiểm tra \texttt{sim/tb\_cache\_top.v} đã thực thi toàn b�
 
 \subsection{Phân tích chi tiết dạng sóng kiểm chứng trên GTKWave}
 
-\textbf{Kịch bản 1 (Cold Miss):} Sau reset (\texttt{rst\_n = 1}), CPU đọc lần đầu \texttt{0x0000\_1000} (\texttt{Tag = 0x000002, Index = 0, Word = 0}). Hình~\ref{fig:wave_kb1} xác nhận \texttt{miss\_out = 1} tại khung \texttt{[1]}, chọn \texttt{victim\_way = 0} với \texttt{victim\_dirty = 0}, chạy pha \texttt{FETCH\_MEM} đúng $8$ chu kỳ tại khung \texttt{[2]} (với \texttt{mem\_req} tự hạ về \texttt{0} ở chu kỳ thứ $8$ khi \texttt{mem\_ready = 1}) và hoàn tất nạp dòng cùng đường Bypass trả \texttt{0x1000\_1000} ra \texttt{cpu\_rdata} tại chu kỳ thứ $10$ (khung \texttt{[3]}).
+\textit{Kịch bản 1 (Cold Miss):} Sau reset (\texttt{rst\_n = 1}), CPU đọc lần đầu \texttt{0x0000\_1000} (\texttt{Tag = 0x000002, Index = 0, Word = 0}). Hình~\ref{fig:wave_kb1} xác nhận \texttt{miss\_out = 1} tại khung \texttt{[1]}, chọn \texttt{victim\_way = 0} với \texttt{victim\_dirty = 0}, chạy pha \texttt{FETCH\_MEM} đúng $8$ chu kỳ tại khung \texttt{[2]} (với \texttt{mem\_req} tự hạ về \texttt{0} ở chu kỳ thứ $8$ khi \texttt{mem\_ready = 1}) và hoàn tất nạp dòng cùng đường Bypass trả \texttt{0x1000\_1000} ra \texttt{cpu\_rdata} tại chu kỳ thứ $10$ (khung \texttt{[3]}).
 
 \begin{figure}[H]
 \centering
@@ -46,7 +46,7 @@ Testbench tự kiểm tra \texttt{sim/tb\_cache\_top.v} đã thực thi toàn b�
 \includegraphics[width=0.92\textwidth]{anhcuanhan/kb1_cold_miss_wave.png}
 \end{figure}
 
-\textbf{Kịch bản 2 (Read Hit và Spatial Locality):} Đọc lại \texttt{0x0000\_1000} (cục bộ thời gian) và ba từ liền kề \texttt{0x1004, 0x1008, 0x100C} (cục bộ không gian). Hình~\ref{fig:wave_kb2} chứng minh cả $4$ truy cập đều trúng đệm tại Way 0 trong đúng $1$ chu kỳ mỗi lần và giữ \texttt{mem\_req = 0}.
+\textit{Kịch bản 2 (Read Hit và Spatial Locality):} Đọc lại \texttt{0x0000\_1000} (cục bộ thời gian) và ba từ liền kề \texttt{0x1004, 0x1008, 0x100C} (cục bộ không gian). Hình~\ref{fig:wave_kb2} chứng minh cả $4$ truy cập đều trúng đệm tại Way 0 trong đúng $1$ chu kỳ mỗi lần và giữ \texttt{mem\_req = 0}.
 
 \begin{figure}[H]
 \centering
@@ -55,7 +55,7 @@ Testbench tự kiểm tra \texttt{sim/tb\_cache\_top.v} đã thực thi toàn b�
 \includegraphics[width=0.92\textwidth]{anhcuanhan/kb2_read_hit_wave.png}
 \end{figure}
 
-\textbf{Kịch bản 3 (Write Hit theo Write-Back):} Ghi \texttt{0xCAFE\_BABE} vào \texttt{0x0000\_1000} đang nằm sẵn tại Way 0. Hình~\ref{fig:wave_kb3} cho thấy lệnh ghi hoàn tất trong $1$ chu kỳ và bật \texttt{dirty0 = 1}; kiểm tra trực tiếp \texttt{u\_main\_memory.mem\_storage} xác nhận DRAM vẫn giữ \texttt{0x1000\_1000} (đúng bản chất Write-Back), trong khi lần đọc lại từ Cache trả \texttt{0xCAFE\_BABE} sau $1$ chu kỳ.
+\textit{Kịch bản 3 (Write Hit theo Write-Back):} Ghi \texttt{0xCAFE\_BABE} vào \texttt{0x0000\_1000} đang nằm sẵn tại Way 0. Hình~\ref{fig:wave_kb3} cho thấy lệnh ghi hoàn tất trong $1$ chu kỳ và bật \texttt{dirty0 = 1}; kiểm tra trực tiếp \texttt{u\_main\_memory.mem\_storage} xác nhận DRAM vẫn giữ \texttt{0x1000\_1000} (đúng bản chất Write-Back), trong khi lần đọc lại từ Cache trả \texttt{0xCAFE\_BABE} sau $1$ chu kỳ.
 
 \begin{figure}[H]
 \centering
@@ -64,7 +64,7 @@ Testbench tự kiểm tra \texttt{sim/tb\_cache\_top.v} đã thực thi toàn b�
 \includegraphics[width=0.92\textwidth]{anhcuanhan/kb3_write_hit_wave.png}
 \end{figure}
 
-\textbf{Kịch bản 4 (Write Miss theo Write-Allocate):} Ghi \texttt{0xDEAD\_BEEF} vào \texttt{0x0000\_2000} khi Way 0 của Set 0 đang bẩn còn Way 1 trống. Hình~\ref{fig:wave_kb4} xác nhận mạch ưu tiên $3$ mức chọn Way 1 trống (không làm ảnh hưởng Way 0), nạp khối từ DRAM, trộn Word 0 qua \texttt{merged\_line} và giữ nguyên $3$ Word còn lại sau đúng $10$ chu kỳ; hai lần đọc kiểm chứng \texttt{0x2000} và \texttt{0x2004} đều đạt Hit $1$ chu kỳ.
+\textit{Kịch bản 4 (Write Miss theo Write-Allocate):} Ghi \texttt{0xDEAD\_BEEF} vào \texttt{0x0000\_2000} khi Way 0 của Set 0 đang bẩn còn Way 1 trống. Hình~\ref{fig:wave_kb4} xác nhận mạch ưu tiên $3$ mức chọn Way 1 trống (không làm ảnh hưởng Way 0), nạp khối từ DRAM, trộn Word 0 qua \texttt{merged\_line} và giữ nguyên $3$ Word còn lại sau đúng $10$ chu kỳ; hai lần đọc kiểm chứng \texttt{0x2000} và \texttt{0x2004} đều đạt Hit $1$ chu kỳ.
 
 \begin{figure}[H]
 \centering
@@ -73,7 +73,7 @@ Testbench tự kiểm tra \texttt{sim/tb\_cache\_top.v} đã thực thi toàn b�
 \includegraphics[width=0.92\textwidth]{anhcuanhan/kb4_write_miss_wave.png}
 \end{figure}
 
-\textbf{Kịch bản 5 (Conflict Miss, thay thế LRU và Dirty Write-Back):} Khi Set 0 đã đầy với hai dòng bẩn và \texttt{lru\_bit = 0}, truy cập \texttt{0x0000\_3000} rồi đọc lại \texttt{0x0000\_1000} kích hoạt hai đợt Dirty Conflict Miss liên tiếp, mỗi đợt kéo dài đúng $18$ chu kỳ gồm $8$ chu kỳ \texttt{WRITE\_BACK} và $8$ chu kỳ \texttt{FETCH\_MEM} (Hình~\ref{fig:wave_kb5}). Cả hai giá trị bẩn \texttt{0xCAFE\_BABE} và \texttt{0xDEAD\_BEEF} được ghi trả nguyên vẹn xuống DRAM trước khi trục xuất.
+\textit{Kịch bản 5 (Conflict Miss, thay thế LRU và Dirty Write-Back):} Khi Set 0 đã đầy với hai dòng bẩn và \texttt{lru\_bit = 0}, truy cập \texttt{0x0000\_3000} rồi đọc lại \texttt{0x0000\_1000} kích hoạt hai đợt Dirty Conflict Miss liên tiếp, mỗi đợt kéo dài đúng $18$ chu kỳ gồm $8$ chu kỳ \texttt{WRITE\_BACK} và $8$ chu kỳ \texttt{FETCH\_MEM} (Hình~\ref{fig:wave_kb5}). Cả hai giá trị bẩn \texttt{0xCAFE\_BABE} và \texttt{0xDEAD\_BEEF} được ghi trả nguyên vẹn xuống DRAM trước khi trục xuất.
 
 \begin{figure}[H]
 \centering
@@ -82,7 +82,7 @@ Testbench tự kiểm tra \texttt{sim/tb\_cache\_top.v} đã thực thi toàn b�
 \includegraphics[width=0.92\textwidth]{anhcuanhan/kb5_dirty_wb_wave.png}
 \end{figure}
 
-\textbf{Kịch bản 6 (Clean Victim Eviction):} Khi cả hai Way trong Set 0 đều sạch (\texttt{dirty0 = dirty1 = 0}), truy cập \texttt{0x0000\_4000} xác định \texttt{victim\_dirty = 0}, nhảy thẳng từ \texttt{COMPARE\_TAG} sang \texttt{FETCH\_MEM} và hoàn tất trong $10$ chu kỳ, tiết kiệm $8$ chu kỳ so với Dirty Miss (Hình~\ref{fig:wave_kb6}).
+\textit{Kịch bản 6 (Clean Victim Eviction):} Khi cả hai Way trong Set 0 đều sạch (\texttt{dirty0 = dirty1 = 0}), truy cập \texttt{0x0000\_4000} xác định \texttt{victim\_dirty = 0}, nhảy thẳng từ \texttt{COMPARE\_TAG} sang \texttt{FETCH\_MEM} và hoàn tất trong $10$ chu kỳ, tiết kiệm $8$ chu kỳ so với Dirty Miss (Hình~\ref{fig:wave_kb6}).
 
 \begin{figure}[H]
 \centering
@@ -91,7 +91,7 @@ Testbench tự kiểm tra \texttt{sim/tb\_cache\_top.v} đã thực thi toàn b�
 \includegraphics[width=0.92\textwidth]{anhcuanhan/kb6_clean_evict_wave.png}
 \end{figure}
 
-\textbf{Kịch bản 7 (Chuỗi kinh điển Set 10):} Với chuỗi $A\text{ (\texttt{0x00A0})} \to B\text{ (\texttt{0x08A0})} \to A \to C\text{ (\texttt{0x10A0})} \to B$ \cite{patterson_hennessy_cod}, thiết kế 2-Way True LRU lưu đồng thời $A$ và $B$ nên lần đọc $A$ thứ hai đạt Hit $1$ chu kỳ (tổng $4$ Miss, $1$ Hit), vượt trội so với Direct-Mapped vốn trượt cả $5$ lần (Hình~\ref{fig:wave_kb7}).
+\textit{Kịch bản 7 (Chuỗi kinh điển Set 10):} Với chuỗi $A\text{ (\texttt{0x00A0})} \to B\text{ (\texttt{0x08A0})} \to A \to C\text{ (\texttt{0x10A0})} \to B$ \cite{patterson_hennessy_cod}, thiết kế 2-Way True LRU lưu đồng thời $A$ và $B$ nên lần đọc $A$ thứ hai đạt Hit $1$ chu kỳ (tổng $4$ Miss, $1$ Hit), vượt trội so với Direct-Mapped vốn trượt cả $5$ lần (Hình~\ref{fig:wave_kb7}).
 
 \begin{figure}[H]
 \centering
@@ -100,7 +100,7 @@ Testbench tự kiểm tra \texttt{sim/tb\_cache\_top.v} đã thực thi toàn b�
 \includegraphics[width=0.92\textwidth]{anhcuanhan/kb7_set10_lru_wave.png}
 \end{figure}
 
-\textbf{Kịch bản 8 (Kiểm thử biên Set 63 và Set 127):} Đọc $4$ Word tại \texttt{0x03F0..03FC} (Set 63) và \texttt{0x07F0..07FC} (Set 127) xác nhận mỗi Set chịu $1$ Cold Miss ($10$ chu kỳ) và $3$ Spatial Hit ($1$ chu kỳ), khẳng định giải mã \texttt{addr[10:4]} chính xác trên toàn dải \texttt{0..127} (Hình~\ref{fig:wave_kb8}).
+\textit{Kịch bản 8 (Kiểm thử biên Set 63 và Set 127):} Đọc $4$ Word tại \texttt{0x03F0..03FC} (Set 63) và \texttt{0x07F0..07FC} (Set 127) xác nhận mỗi Set chịu $1$ Cold Miss ($10$ chu kỳ) và $3$ Spatial Hit ($1$ chu kỳ), khẳng định giải mã \texttt{addr[10:4]} chính xác trên toàn dải \texttt{0..127} (Hình~\ref{fig:wave_kb8}).
 
 \begin{figure}[H]
 \centering
@@ -135,7 +135,7 @@ Tỷ lệ trúng / trượt & $57.69\% / 42.31\%$ & Mật độ Miss nhân tạo
 Tổng số chu kỳ truy cập & $141\text{ chu kỳ}$ & Khớp giải tích: $15(1) + 9(10) + 2(18) = 141$. \\
 Tổng số chu kỳ dừng chờ & $115\text{ chu kỳ}$ & Trung bình $10.45$ chu kỳ stall cho mỗi lần Miss. \\
 AMAT đo được & $5.42\text{ chu kỳ}$ & Chính xác $141/26 \approx 5.423$ chu kỳ ($54.23\,\text{ns}$ tại $100\,\text{MHz}$). \\
-Số lỗi kiểm chứng & $\mathbf{0}$ & Đạt trên toàn bộ $8/8$ kịch bản kiểm thử chức năng. \\
+Số lỗi kiểm chứng & $0$ & Đạt trên toàn bộ $8/8$ kịch bản kiểm thử chức năng. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -158,11 +158,11 @@ Toàn bộ các lượt chạy đối chứng trên \texttt{sim/tb\_cache\_vs\_n
 \cmidrule(lr){4-5} \cmidrule(lr){6-7}
  & (\%) & & \textbf{Chu kỳ} & \textbf{Tg ($\mu$s)} & \textbf{Chu kỳ} & \textbf{Tg ($\mu$s)} & ($\times$) & \textbf{DRAM (\%)} \\
 \midrule
-W1\_Sequential\_8KB   & $75.00$ & $0$   & $6{,}656$  & $66.56$  & $16{,}384$ & $163.84$ & $\mathbf{2.46\times}$ & $75.00\%$ \\
-W2\_HotLoop\_2KB      & $93.75$ & $0$   & $3{,}200$  & $32.00$  & $16{,}384$ & $163.84$ & $\mathbf{5.12\times}$ & $93.75\%$ \\
-W3\_Strided\_64B\_8KB & $0.00$  & $187$ & $11{,}736$ & $117.36$ & $8{,}192$  & $81.92$  & $0.70\times$          & $-18.26\%$ \\
-W4\_WriteHeavy\_2KB   & $87.50$ & $0$   & $2{,}176$  & $21.76$  & $8{,}192$  & $81.92$  & $\mathbf{3.76\times}$ & $87.50\%$ \\
-W5\_Conflict2Way\_2KB & $96.88$ & $0$   & $1{,}312$  & $13.12$  & $8{,}192$  & $81.92$  & $\mathbf{6.24\times}$ & $96.88\%$ \\
+W1\_Sequential\_8KB   & $75.00$ & $0$   & $6{,}656$  & $66.56$  & $16{,}384$ & $163.84$ & $2.46\times$ & $75.00\%$ \\
+W2\_HotLoop\_2KB      & $93.75$ & $0$   & $3{,}200$  & $32.00$  & $16{,}384$ & $163.84$ & $5.12\times$ & $93.75\%$ \\
+W3\_Strided\_64B\_8KB & $0.00$  & $187$ & $11{,}736$ & $117.36$ & $8{,}192$  & $81.92$  & $0.70\times$ & $-18.26\%$ \\
+W4\_WriteHeavy\_2KB   & $87.50$ & $0$   & $2{,}176$  & $21.76$  & $8{,}192$  & $81.92$  & $3.76\times$ & $87.50\%$ \\
+W5\_Conflict2Way\_2KB & $96.88$ & $0$   & $1{,}312$  & $13.12$  & $8{,}192$  & $81.92$  & $6.24\times$ & $96.88\%$ \\
 W6\_Random\_32KB      & $9.08$  & $220$ & $11{,}163$ & $111.63$ & $8{,}192$  & $81.92$  & $0.73\times$          & $-12.40\%$ \\
 \bottomrule
 \end{tabularx}
@@ -249,34 +249,34 @@ LFU (4-bit) & $128 \times 2 \times 4\,\text{bit} + 128\,\text{bit}$ LRU & $1{,}1
 \textbf{Workload} & \textbf{Thuật toán} & \textbf{Hit Rate} & \textbf{Miss} & \textbf{WB} & \textbf{Chu kỳ} & \textbf{Tg ($\mu$s)} & \textbf{AMAT (ck)} \\
 \midrule
 \multirow{4}{*}{R1\_Recency\_HotCold}
- & \textbf{True LRU} & $\mathbf{48.44\%}$ & $528$ & $256$ & $\mathbf{7{,}824}$ & $\mathbf{78.24}$ & $\mathbf{7.64}$ \\
- & FIFO              & $25.00\%$          & $768$ & $240$ & $9{,}856$          & $98.56$          & $9.62$ \\
- & Random (LFSR)     & $24.51\%$          & $773$ & $244$ & $9{,}933$          & $99.33$          & $9.70$ \\
- & LFU (4-bit)       & $\mathbf{48.44\%}$ & $528$ & $256$ & $\mathbf{7{,}824}$ & $\mathbf{78.24}$ & $\mathbf{7.64}$ \\
+ & True LRU      & $48.44\%$ & $528$ & $256$ & $7{,}824$ & $78.24$ & $7.64$ \\
+ & FIFO          & $25.00\%$ & $768$ & $240$ & $9{,}856$ & $98.56$ & $9.62$ \\
+ & Random (LFSR) & $24.51\%$ & $773$ & $244$ & $9{,}933$ & $99.33$ & $9.70$ \\
+ & LFU (4-bit)   & $48.44\%$ & $528$ & $256$ & $7{,}824$ & $78.24$ & $7.64$ \\
 \midrule
 \multirow{4}{*}{R2\_Freq\_BurstScan}
- & True LRU          & $60.94\%$          & $400$ & $128$ & $5{,}648$          & $56.48$          & $5.52$ \\
- & FIFO              & $60.94\%$          & $400$ & $128$ & $5{,}648$          & $56.48$          & $5.52$ \\
- & Random (LFSR)     & $65.14\%$          & $357$ & $117$ & $5{,}173$          & $51.73$          & $5.05$ \\
- & \textbf{LFU (4-bit)} & $\mathbf{73.44\%}$ & $272$ & $128$ & $\mathbf{4{,}496}$ & $\mathbf{44.96}$ & $\mathbf{4.39}$ \\
+ & True LRU      & $60.94\%$ & $400$ & $128$ & $5{,}648$ & $56.48$ & $5.52$ \\
+ & FIFO          & $60.94\%$ & $400$ & $128$ & $5{,}648$ & $56.48$ & $5.52$ \\
+ & Random (LFSR) & $65.14\%$ & $357$ & $117$ & $5{,}173$ & $51.73$ & $5.05$ \\
+ & LFU (4-bit)   & $73.44\%$ & $272$ & $128$ & $4{,}496$ & $44.96$ & $4.39$ \\
 \midrule
 \multirow{4}{*}{R3\_Cyclic\_Thrash}
- & True LRU          & $0.00\%$           & $1{,}008$ & $64$ & $10{,}592$        & $105.92$         & $10.51$ \\
- & FIFO              & $0.00\%$           & $1{,}008$ & $64$ & $10{,}592$        & $105.92$         & $10.51$ \\
- & \textbf{Random (LFSR)} & $\mathbf{32.44\%}$ & $681$ & $62$ & $\mathbf{7{,}633}$ & $\mathbf{76.33}$ & $\mathbf{7.57}$ \\
- & LFU (4-bit)       & $0.00\%$           & $1{,}008$ & $64$ & $10{,}592$        & $105.92$         & $10.51$ \\
+ & True LRU      & $0.00\%$  & $1{,}008$ & $64$ & $10{,}592$ & $105.92$ & $10.51$ \\
+ & FIFO          & $0.00\%$  & $1{,}008$ & $64$ & $10{,}592$ & $105.92$ & $10.51$ \\
+ & Random (LFSR) & $32.44\%$ & $681$     & $62$ & $7{,}633$  & $76.33$  & $7.57$ \\
+ & LFU (4-bit)   & $0.00\%$  & $1{,}008$ & $64$ & $10{,}592$ & $105.92$ & $10.51$ \\
 \midrule
 \multirow{4}{*}{R4\_Phase\_Shift}
- & \textbf{True LRU} & $\mathbf{95.31\%}$ & $48$  & $0$   & $\mathbf{1{,}456}$ & $\mathbf{14.56}$ & $\mathbf{1.42}$ \\
- & \textbf{FIFO}     & $\mathbf{95.31\%}$ & $48$  & $0$   & $\mathbf{1{,}456}$ & $\mathbf{14.56}$ & $\mathbf{1.42}$ \\
- & Random (LFSR)     & $94.34\%$          & $58$  & $6$   & $1{,}594$          & $15.94$          & $1.56$ \\
- & LFU (4-bit)       & $23.44\%$          & $784$ & $80$  & $8{,}720$          & $87.20$          & $8.52$ \\
+ & True LRU      & $95.31\%$ & $48$  & $0$  & $1{,}456$ & $14.56$ & $1.42$ \\
+ & FIFO          & $95.31\%$ & $48$  & $0$  & $1{,}456$ & $14.56$ & $1.42$ \\
+ & Random (LFSR) & $94.34\%$ & $58$  & $6$  & $1{,}594$ & $15.94$ & $1.56$ \\
+ & LFU (4-bit)   & $23.44\%$ & $784$ & $80$ & $8{,}720$ & $87.20$ & $8.52$ \\
 \midrule
 \multirow{4}{*}{R5\_Mixed\_Zipf}
- & True LRU          & $81.30\%$          & $383$ & $38$  & $5{,}799$          & $57.99$          & $2.83$ \\
- & FIFO              & $80.32\%$          & $403$ & $59$  & $6{,}147$          & $61.47$          & $3.00$ \\
- & Random (LFSR)     & $80.47\%$          & $400$ & $51$  & $6{,}056$          & $60.56$          & $2.96$ \\
- & \textbf{LFU (4-bit)} & $\mathbf{81.98\%}$ & $369$ & $22$ & $\mathbf{5{,}545}$ & $\mathbf{55.45}$ & $\mathbf{2.71}$ \\
+ & True LRU      & $81.30\%$ & $383$ & $38$ & $5{,}799$ & $57.99$ & $2.83$ \\
+ & FIFO          & $80.32\%$ & $403$ & $59$ & $6{,}147$ & $61.47$ & $3.00$ \\
+ & Random (LFSR) & $80.47\%$ & $400$ & $51$ & $6{,}056$ & $60.56$ & $2.96$ \\
+ & LFU (4-bit)   & $81.98\%$ & $369$ & $22$ & $5{,}545$ & $55.45$ & $2.71$ \\
 \bottomrule
 \end{tabularx}
 \apanote{WB: Số lần Write-Back; Tg: Thời gian xử lý; ck: Chu kỳ xung nhịp.}
@@ -296,7 +296,7 @@ LFU (4-bit) & $128 \times 2 \times 4\,\text{bit} + 128\,\text{bit}$ LRU & $1{,}1
 \includegraphics[width=0.92\textwidth]{benchmarks/repl_hitrate_compare.pdf}
 \end{figure}
 
-Phân tích đối chiếu cho thấy ba kết luận thực nghiệm nổi bật: (1) Ở cùng chi phí $128\,\text{bit}$, \textbf{True LRU} vượt trội rõ rệt so với FIFO tại R1 ($48.44\%$ so với $25.00\%$ Hit, giảm $20.6\%$ thời gian chạy) và trên tải hỗn hợp R5 ($57.99\,\mu\text{s}$ so với $61.47\,\mu\text{s}$, giảm $21$ lần Dirty Write-Back); (2) \textbf{LFU $4\text{-bit}$} tốn tài nguyên gấp $9\times$ ($1{,}152\,\text{bit}$) giúp dẫn đầu ở R2 ($73.44\%$ Hit) và nhỉnh nhẹ ở R5 ($81.98\%$ so với $81.30\%$), nhưng sụp đổ nghiêm trọng tại kịch bản chuyển pha R4 ($23.44\%$ Hit, chậm gấp $6.0\times$ True LRU) do ô nhiễm bộ đếm cũ; (3) \textbf{Random LFSR} ($16\,\text{bit}$) là thuật toán duy nhất phá vỡ bẫy tuần hoàn $3$ khối ở R3 ($32.44\%$ Hit, $76.33\,\mu\text{s}$ so với $0.00\%$ của các thuật toán tất định). Như vậy, True LRU $1\text{-bit/Set}$ là lựa chọn cân bằng tốt nhất cho L1 Cache $4\,\text{KB}$ 2-Way.
+Phân tích đối chiếu cho thấy ba kết luận thực nghiệm nổi bật: (1) Ở cùng chi phí $128\,\text{bit}$, True LRU vượt trội rõ rệt so với FIFO tại R1 ($48.44\%$ so với $25.00\%$ Hit, giảm $20.6\%$ thời gian chạy) và trên tải hỗn hợp R5 ($57.99\,\mu\text{s}$ so với $61.47\,\mu\text{s}$, giảm $21$ lần Dirty Write-Back); (2) LFU $4\text{-bit}$ tốn tài nguyên gấp $9\times$ ($1{,}152\,\text{bit}$) giúp dẫn đầu ở R2 ($73.44\%$ Hit) và nhỉnh nhẹ ở R5 ($81.98\%$ so với $81.30\%$), nhưng sụp đổ nghiêm trọng tại kịch bản chuyển pha R4 ($23.44\%$ Hit, chậm gấp $6.0\times$ True LRU) do ô nhiễm bộ đếm cũ; (3) Random LFSR ($16\,\text{bit}$) là thuật toán duy nhất phá vỡ bẫy tuần hoàn $3$ khối ở R3 ($32.44\%$ Hit, $76.33\,\mu\text{s}$ so với $0.00\%$ của các thuật toán tất định). Như vậy, True LRU $1\text{-bit/Set}$ là lựa chọn cân bằng tốt nhất cho L1 Cache $4\,\text{KB}$ 2-Way.
 
 \section{Bàn luận tổng hợp, đánh giá năng lực làm chủ công cụ và hướng phát triển}
 \label{sec:discussion}
@@ -304,18 +304,18 @@ Phân tích đối chiếu cho thấy ba kết luận thực nghiệm nổi bậ
 \subsection{Đánh giá năng lực làm chủ phương pháp và công cụ hiện đại}
 Kết quả kiểm chứng $0$ lỗi xuyên suốt cả ba bộ testbench cùng độ khớp $100\%$ giữa mô hình giải tích AMAT và số đo mô phỏng chu kỳ khẳng định nhóm đã làm chủ đầy đủ chu trình thiết kế phần cứng hiện đại:
 \begin{itemize}
-    \item \textbf{Kỹ thuật thiết kế RTL chuẩn công nghiệp:} Phân tách rõ đường dữ liệu và đường điều khiển, áp dụng thành thạo tham số hóa phần cứng (\texttt{cache\_defines.vh}), kỹ thuật chốt địa chỉ bảo vệ Set Index, mạch trộn từ Write-Allocate \texttt{merged\_line}, Refill Bypass tiết kiệm $1$ chu kỳ cho mọi Read Miss và cơ chế khóa liên động $2$ lớp triệt tiêu hoàn toàn giao dịch ảo trên bus DRAM.
-    \item \textbf{Khai thác hiệu quả chuỗi công cụ kiểm chứng và tự động hóa:} Sử dụng thành thạo Icarus Verilog để mô phỏng đối chứng nhiều DUT song song, phân tích sâu dạng sóng trên GTKWave với các tệp cấu hình tái sử dụng (\texttt{waves/*.gtkw}), tự động hóa kịch bản quét tham số qua Batch và trực quan hóa dữ liệu thực nghiệm bằng Python/Matplotlib \cite{hunter_2007_matplotlib}.
-    \item \textbf{Tư duy thực nghiệm định lượng:} Không dừng lại ở kiểm tra chức năng đúng/sai, nhóm chủ động xây dựng đường cơ sở Không Cache và bộ so sánh $4$ thuật toán đẳng dung lượng để chỉ ra cả vùng tăng tốc tối ưu lẫn vùng suy giảm khi thiếu tính cục bộ hoặc xảy ra xung đột tuần hoàn.
+    \item \textit{Kỹ thuật thiết kế RTL chuẩn công nghiệp:} Phân tách rõ đường dữ liệu và đường điều khiển, áp dụng thành thạo tham số hóa phần cứng (\texttt{cache\_defines.vh}), kỹ thuật chốt địa chỉ bảo vệ Set Index, mạch trộn từ Write-Allocate \texttt{merged\_line}, Refill Bypass tiết kiệm $1$ chu kỳ cho mọi Read Miss và cơ chế khóa liên động $2$ lớp triệt tiêu hoàn toàn giao dịch ảo trên bus DRAM.
+    \item \textit{Khai thác hiệu quả chuỗi công cụ kiểm chứng và tự động hóa:} Sử dụng thành thạo Icarus Verilog để mô phỏng đối chứng nhiều DUT song song, phân tích sâu dạng sóng trên GTKWave với các tệp cấu hình tái sử dụng (\texttt{waves/*.gtkw}), tự động hóa kịch bản quét tham số qua Batch và trực quan hóa dữ liệu thực nghiệm bằng Python/Matplotlib \cite{hunter_2007_matplotlib}.
+    \item \textit{Tư duy thực nghiệm định lượng:} Không dừng lại ở kiểm tra chức năng đúng/sai, nhóm chủ động xây dựng đường cơ sở Không Cache và bộ so sánh $4$ thuật toán đẳng dung lượng để chỉ ra cả vùng tăng tốc tối ưu lẫn vùng suy giảm khi thiếu tính cục bộ hoặc xảy ra xung đột tuần hoàn.
 \end{itemize}
 
 \subsection{Các hạn chế của thiết kế hiện tại và hướng phát triển}
 Bên cạnh các kết quả đạt được, thiết kế hiện tại vẫn tồn tại bốn giới hạn chính và mở ra ba hướng phát triển kế tiếp:
 \begin{enumerate}
-    \item \textbf{Chưa tổng hợp vật lý lên FPGA/ASIC:} Tần số $100\,\text{MHz}$ là xung nhịp mô phỏng danh định; khi tổng hợp bằng Vivado hoặc Yosys lên FPGA, mảng nhớ đọc tổ hợp có reset toàn phần trong \texttt{data\_array.v} cần được chuyển sang giao diện đọc đồng bộ tương thích Block RAM (BRAM) và bổ sung kiểm tra định thời tĩnh (STA).
-    \item \textbf{Truy cập căn chỉnh theo Word $32\text{-bit}$:} Giao diện CPU chưa có mặt nạ \texttt{cpu\_be[3:0]} phục vụ các lệnh ghi từng byte hoặc nửa từ (\texttt{SB}, \texttt{SH}) trong tập lệnh RISC-V RV32I hay MIPS32; có thể mở rộng trực tiếp tại tầng ghi của \texttt{data\_array.v} và \texttt{merged\_line}.
-    \item \textbf{Chưa có bộ đệm ghi trả và Victim Cache:} Khi Dirty Conflict Miss, CPU phải chờ đủ $8$ chu kỳ \texttt{WRITE\_BACK} trước khi \texttt{FETCH\_MEM} ($18$ chu kỳ). Việc bổ sung Write-Back Buffer $128\text{-bit}$ sẽ rút ngắn Dirty Miss xuống còn $10$ chu kỳ, còn việc kết hợp một Victim Cache nhỏ \cite{jouppi_1990_victim} sẽ khắc phục tình trạng xung đột xoay vòng $3$ khối như tại R3.
-    \item \textbf{Mô hình DRAM hành vi cố định và nâng cấp độ kết hợp:} Có thể thay thế \texttt{main\_memory\_model.v} bằng giao diện AXI4 kết nối bộ điều khiển DDR thực tế, đồng thời nâng cấp Cache lên 4-Way Set-Associative dùng Pseudo-LRU cây nhị phân ($3\,\text{bit/Set}$) và tích hợp vào nhân vi xử lý RISC-V hoàn chỉnh.
+    \item \textit{Chưa tổng hợp vật lý lên FPGA/ASIC:} Tần số $100\,\text{MHz}$ là xung nhịp mô phỏng danh định; khi tổng hợp bằng Vivado hoặc Yosys lên FPGA, mảng nhớ đọc tổ hợp có reset toàn phần trong \texttt{data\_array.v} cần được chuyển sang giao diện đọc đồng bộ tương thích Block RAM (BRAM) và bổ sung kiểm tra định thời tĩnh (STA).
+    \item \textit{Truy cập căn chỉnh theo Word $32\text{-bit}$:} Giao diện CPU chưa có mặt nạ \texttt{cpu\_be[3:0]} phục vụ các lệnh ghi từng byte hoặc nửa từ (\texttt{SB}, \texttt{SH}) trong tập lệnh RISC-V RV32I hay MIPS32; có thể mở rộng trực tiếp tại tầng ghi của \texttt{data\_array.v} và \texttt{merged\_line}.
+    \item \textit{Chưa có bộ đệm ghi trả và Victim Cache:} Khi Dirty Conflict Miss, CPU phải chờ đủ $8$ chu kỳ \texttt{WRITE\_BACK} trước khi \texttt{FETCH\_MEM} ($18$ chu kỳ). Việc bổ sung Write-Back Buffer $128\text{-bit}$ sẽ rút ngắn Dirty Miss xuống còn $10$ chu kỳ, còn việc kết hợp một Victim Cache nhỏ \cite{jouppi_1990_victim} sẽ khắc phục tình trạng xung đột xoay vòng $3$ khối như tại R3.
+    \item \textit{Mô hình DRAM hành vi cố định và nâng cấp độ kết hợp:} Có thể thay thế \texttt{main\_memory\_model.v} bằng giao diện AXI4 kết nối bộ điều khiển DDR thực tế, đồng thời nâng cấp Cache lên 4-Way Set-Associative dùng Pseudo-LRU cây nhị phân ($3\,\text{bit/Set}$) và tích hợp vào nhân vi xử lý RISC-V hoàn chỉnh.
 \end{enumerate}
 
 \end{document}

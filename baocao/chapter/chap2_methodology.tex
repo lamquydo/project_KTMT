@@ -9,18 +9,18 @@ Chương~\ref{chap:methodology} trình bày toàn diện phương pháp triển 
 \section{Ngôn ngữ mô tả phần cứng, công cụ và tổ chức hệ thống}
 
 \subsection{Lựa chọn ngôn ngữ Verilog HDL và quy trình công cụ}
-Để mô tả chính xác hoạt động phần cứng ở mức truyền thanh ghi (RTL) theo từng chu kỳ xung nhịp, nhóm lựa chọn ngôn ngữ \textbf{Verilog HDL theo chuẩn IEEE 1364-2005} \cite{ieee_verilog_2005, harris_harris_ddca}. Mã nguồn được phân tách nghiêm ngặt thành hai ranh giới:
+Để mô tả chính xác hoạt động phần cứng ở mức truyền thanh ghi (RTL) theo từng chu kỳ xung nhịp, nhóm lựa chọn ngôn ngữ Verilog HDL theo chuẩn IEEE 1364-2005 \cite{ieee_verilog_2005, harris_harris_ddca}. Mã nguồn được phân tách thành hai phần riêng biệt:
 \begin{itemize}
-    \item \textbf{Mã nguồn tổng hợp được (\texttt{rtl/}):} Chỉ sử dụng cấu trúc mạch tuần tự (\texttt{always @(posedge clk or negedge rst\_n)} với phép gán không chặn \texttt{<=}) và mạch tổ hợp (\texttt{assign}, \texttt{always @(*)} có gán mặc định đầy đủ với phép gán chặn \texttt{=}) để tránh sinh mạch chốt khi tổng hợp. Toàn bộ độ rộng bus và mã trạng thái được tham số hóa tập trung trong \texttt{rtl/cache\_defines.vh}.
-    \item \textbf{Mã nguồn mô phỏng hành vi (\texttt{sim/}):} Sử dụng các cấu trúc phục vụ kiểm chứng như khối \texttt{initial}, tạo xung nhịp \texttt{\#delay}, tác vụ tự kiểm tra \texttt{task}, lệnh xuất nhật ký \texttt{\$display} và xuất dạng sóng \texttt{\$dumpfile}/\texttt{\$dumpvars}.
+    \item Mã nguồn tổng hợp (\texttt{rtl/}): Chỉ sử dụng cấu trúc mạch tuần tự (\texttt{always @(posedge clk or negedge rst\_n)} với phép gán không chặn \texttt{<=}) và mạch tổ hợp (\texttt{assign}, \texttt{always @(*)} có gán mặc định đầy đủ với phép gán chặn \texttt{=}) để tránh sinh mạch chốt khi tổng hợp. Toàn bộ độ rộng bus và mã trạng thái được tham số hóa tập trung trong rtl/cache\_defines.vh.
+    \item Mã nguồn mô phỏng (\texttt{sim/}): Sử dụng các cấu trúc phục vụ kiểm chứng như khối \texttt{initial}, tạo xung nhịp \texttt{\#delay}, tác vụ tự kiểm tra task, lệnh xuất nhật ký \texttt{\$display} và xuất dạng sóng \texttt{\$dumpfile}/\texttt{\$dumpvars}.
 \end{itemize}
 
 Quy trình triển khai và kiểm chứng khai thác đồng bộ các công cụ hiện đại mã nguồn mở:
 \begin{itemize}
-    \item \textbf{Icarus Verilog 12.0 (\texttt{iverilog}, \texttt{vvp}) \cite{iverilog_docs}:} Biên dịch cú pháp RTL chuẩn IEEE 1364-2005, chạy mô phỏng sự kiện rời rạc chu kỳ chính xác và xuất kết quả đo định lượng ra tệp CSV.
-    \item \textbf{GTKWave \cite{gtkwave_docs}:} Đọc tệp dạng sóng \texttt{.vcd} kết hợp $5$ tệp cấu hình tín hiệu dựng sẵn (\texttt{waves/bieu\_do\_1.gtkw} đến \texttt{bieu\_do\_5.gtkw}) để đối chiếu định thời, kiểm tra giao thức bắt tay bus và cô lập lỗi giao dịch ảo.
-    \item \textbf{Tự động hóa và trực quan hóa (\texttt{scripts/}):} Script Windows Batch (\texttt{run\_sim.bat}, \texttt{run\_benchmarks.bat}) tự động biên dịch, chạy toàn bộ chuỗi benchmark quét tham số độ trễ DRAM và gọi kịch bản Python 3 sử dụng thư viện \textbf{Matplotlib} \cite{hunter_2007_matplotlib} (\texttt{scripts/plot\_benchmarks.py}) để vẽ biểu đồ vector PDF độ phân giải cao.
-    \item \textbf{Quản trị phiên bản và biên soạn:} Kho mã nguồn được quản lý tập trung bằng Git/GitHub, còn tài liệu kỹ thuật và báo cáo được biên soạn bằng \LaTeX{} (vẽ sơ đồ mạch số trực tiếp bằng TikZ).
+    \item Icarus Verilog 12.0 (\texttt{iverilog}, \texttt{vvp}) \cite{iverilog_docs}: Biên dịch cú pháp RTL chuẩn IEEE 1364-2005, chạy mô phỏng sự kiện rời rạc chu kỳ chính xác và xuất kết quả đo định lượng ra tệp CSV.
+    \item GTKWave \cite{gtkwave_docs}: Đọc tệp dạng sóng \texttt{.vcd} kết hợp $5$ tệp cấu hình tín hiệu dựng sẵn (\texttt{waves/bieu\_do\_1.gtkw} đến \texttt{bieu\_do\_5.gtkw}) để đối chiếu định thời, kiểm tra giao thức bắt tay bus và cô lập lỗi giao dịch ảo.
+    \item Tự động và trực quan hóa (\texttt{scripts/}): Script Windows Batch (\texttt{run\_sim.bat}, \texttt{run\_benchmarks.bat}) tự động biên dịch, chạy toàn bộ chuỗi benchmark quét tham số độ trễ DRAM và gọi kịch bản Python 3 sử dụng thư viện Matplotlib \cite{hunter_2007_matplotlib}  để vẽ biểu đồ vector PDF độ phân giải cao.
+    \item Quản trị phiên bản và biên soạn: Kho mã nguồn được quản lý tập trung bằng Git/GitHub, còn tài liệu kỹ thuật và báo cáo được biên soạn bằng \LaTeX{} .
 \end{itemize}
 
 \subsection{Kiến trúc kết nối tổng quan và tổ chức mã nguồn}
@@ -49,28 +49,21 @@ Hệ thống kiểm thử được xây dựng theo mô hình ba tầng như min
 
 \begin{table}[H]
 \centering
-\caption{Tổ chức mã nguồn RTL và mô phỏng trong dự án}
+\caption{Tổ chức mã nguồn RTL và mô phỏng theo nhóm chức năng}
 \label{tab:repo_structure}
 \footnotesize
-\renewcommand{\arraystretch}{1.20}
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.9cm} l >{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{5.2cm} >{\raggedright\arraybackslash}X}
 \toprule
-\textbf{Tệp mã nguồn} & \textbf{Loại / Thuộc tính} & \textbf{Chức năng đảm nhiệm trong hệ thống} \\
+\textbf{Nhóm / Thuộc tính} & \textbf{Các tệp mã nguồn} & \textbf{Chức năng chính} \\
 \midrule
-\texttt{rtl/cache\_defines.vh} & Header RTL & Khai báo hằng số kiến trúc, chỉ số lát cắt bit địa chỉ và mã hóa $5$ trạng thái FSM. \\
-\texttt{rtl/tag\_array.v} & Synthesizable RTL & Lưu trữ $128$ mục \texttt{Tag} ($21\text{-bit}$), \texttt{Valid} ($1\text{-bit}$) và \texttt{Dirty} ($1\text{-bit}$) cho một Way. \\
-\texttt{rtl/data\_array.v} & Synthesizable RTL & Lưu $128$ dòng $128\text{-bit}$ ($2\,\text{KB}$/Way); ghi trọn dòng hoặc chọn lọc Word và đọc MUX 4-1. \\
-\texttt{rtl/lru\_logic.v} & Synthesizable RTL & Lưu $128\,\text{bit}$ True LRU và mạch tổ hợp chọn \texttt{victim\_way} theo $3$ mức ưu tiên. \\
-\texttt{rtl/cache\_controller.v} & Synthesizable RTL & Bộ điều khiển FSM $5$ trạng thái, thanh ghi chốt, mạch trộn từ và điều khiển bus. \\
-\texttt{rtl/cache\_top.v} & Synthesizable RTL & Module đỉnh ghép nối 2 Way SRAM, LRU, Controller, so sánh Tag song song và Refill Bypass. \\
-\texttt{sim/main\_memory\_model.v} & Behavioral Sim & Mô phỏng DRAM $256\,\text{KB}$ bus $128\text{-bit}$, độ trễ cấu hình $L$ và khóa chống giao dịch ảo. \\
-\texttt{sim/tb\_cache\_top.v} & Testbench Sim & Tạo xung $100\,\text{MHz}$, kiểm chứng $8$ kịch bản ($26$ giao dịch), đo Hit/Miss Rate và AMAT. \\
-\texttt{rtl/nocache\_controller.v} & Synthesizable RTL & Bộ điều khiển không có Cache ($2$ trạng thái) nối CPU trực tiếp DRAM để đo Speedup. \\
-\texttt{rtl/replacement\_policy.v} & Synthesizable RTL & Khối chọn nạn nhân tham số hóa $4$ thuật toán: True LRU, FIFO, Random LFSR, LFU $4\text{-bit}$. \\
-\texttt{rtl/cache\_top\_policy.v} & Synthesizable RTL & Phiên bản \texttt{cache\_top} gắn tham số \texttt{REPL\_POLICY} cho thí nghiệm so sánh thuật toán. \\
-\texttt{sim/direct\_dram\_model.v} & Behavioral Sim & Mô hình DRAM $32\text{-bit}$ ($256\,\text{KB}$) đồng bộ tham số trễ $L$ cho cấu hình Không Cache. \\
-\texttt{sim/tb\_cache\_vs\_nocache.v} & Benchmark Sim & So sánh Có Cache và Không Cache trên $6$ tập tải và $4$ mức độ trễ DRAM. \\
-\texttt{sim/\allowbreak tb\_replacement\_compare.v} & Benchmark Sim & Đo song song $4$ thuật toán thay thế đẳng dung lượng $4\,\text{KB}$ trên $5$ tải và xuất CSV. \\
+Đường dữ liệu Cache \newline {\scriptsize(Synthesizable RTL)} & \texttt{rtl/cache\_defines.vh}, \texttt{tag\_array.v}, \texttt{data\_array.v}, \texttt{cache\_top.v} & Tham số hóa hệ thống; lưu $128$ tập hợp Tag/Valid/Dirty và dữ liệu $4\,\text{KB}$; ghép nối đỉnh, so sánh Tag song song và Refill Bypass. \\
+\addlinespace[3pt]
+Điều khiển \& Thay thế \newline {\scriptsize(Synthesizable RTL)} & \texttt{rtl/cache\_controller.v}, \texttt{lru\_logic.v} & FSM $5$ trạng thái, chốt yêu cầu, trộn từ Write-Allocate và chọn nạn nhân True LRU ($128\,\text{bit}$). \\
+\addlinespace[3pt]
+DRAM \& Kiểm chứng \newline {\scriptsize(Behavioral / Testbench)} & \texttt{sim/main\_memory\_model.v}, \texttt{tb\_cache\_top.v} & Mô phỏng DRAM $256\,\text{KB}$ ($128\text{-bit}$, khóa chống giao dịch ảo); kiểm chứng $8$ kịch bản ($26$ giao dịch) và đo AMAT. \\
+\addlinespace[3pt]
+Mở rộng đối chứng \newline {\scriptsize(RTL \& Benchmark)} & \texttt{rtl/nocache\_controller.v}, \texttt{replacement\_policy.v}, \texttt{cache\_top\_policy.v}; \texttt{sim/direct\_dram\_model.v}, \texttt{tb\_cache\_vs\_nocache.v}, \texttt{tb\_replacement\_compare.v} & Kiến trúc Không Cache và $4$ thuật toán thay thế (LRU, FIFO, Random, LFU); chạy đối chứng quy mô lớn và xuất CSV. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -79,7 +72,13 @@ Hệ thống kiểm thử được xây dựng theo mô hình ba tầng như min
 \label{sec:datapath}
 
 \subsection{Phân hoạch địa chỉ 32-bit và ngân sách bit SRAM}
-Với không gian địa chỉ CPU rộng $32\,\text{bit}$ định nghĩa trong \texttt{rtl/cache\_defines.vh} \cite{patterson_hennessy_cod, stallings_coa}, mỗi địa chỉ byte được phân tách thành bốn trường chức năng như trên Hình~\ref{fig:addr_partition}: \textit{Byte Offset} \texttt{[1:0]} ($2\,\text{bit}$, luôn bằng \texttt{2'b00} do căn chỉnh Word), \textit{Word Select} \texttt{[3:2]}, \textit{Set Index} \texttt{[10:4]}, và \textit{Tag} \texttt{[31:11]}. Bảng~\ref{tab:addr_examples} minh họa kết quả giải mã một số địa chỉ thực tế trong testbench.
+Với không gian địa chỉ byte $32\text{-bit}$ định nghĩa trong \texttt{rtl/cache\_defines.vh} \cite{patterson_hennessy_cod, stallings_coa}, địa chỉ CPU được chia thành bốn phần từ bit thấp đến bit cao dựa trên thông số của Cache ($4\,\text{KB}$, $2\text{-Way}$, một dòng $16\,\text{Bytes}$) như minh họa ở Hình~\ref{fig:addr_partition} và ví dụ giải mã trong Bảng~\ref{tab:addr_examples}:
+\begin{itemize}
+    \item Byte Offset \texttt{[1:0]} ($2\,\text{bit}$): Định vị byte trong $1$ Word $4\,\text{Bytes}$; luôn bằng \texttt{2'b00} do CPU truy cập căn chỉnh theo Word.
+    \item Word Select \texttt{[3:2]} ($2\,\text{bit}$): Chọn $1$ trong $4$ Word của dòng $16\,\text{Bytes}$; gộp cùng Byte Offset tạo thành Block Offset $4\,\text{bit}$.
+    \item Set Index \texttt{[10:4]} ($7\,\text{bit}$): Chọn $1$ trong $128$ tập hợp.
+    \item Tag \texttt{[31:11]} ($21\,\text{bit}$): Phần bit cao còn lại dùng để đối chiếu định danh khối nhớ DRAM trên hai Way song song.
+\end{itemize}
 
 \begin{figure}[H]
 \centering
@@ -191,7 +190,7 @@ Mảng trạng thái thay thế True LRU & $128 \times 1$ & $128$ & $0.33\%$ \\
 \end{table}
 
 \subsection{Thiết kế mảng siêu dữ liệu \texttt{tag\_array.v} và mảng dữ liệu \texttt{data\_array.v}}
-Module \texttt{rtl/tag\_array.v} lưu siêu dữ liệu của $1$ Way gồm ba mảng $128$ phần tử (\texttt{tag\_mem[20:0]}, \texttt{valid\_mem}, \texttt{dirty\_mem}, tổng $2{,}944\,\text{bit/Way}$). Khi \texttt{!rst\_n}, cả ba mảng được xóa bất đồng bộ về \texttt{0}. Tại cạnh lên \texttt{posedge clk}, tín hiệu \texttt{tag\_we = 1} nạp \texttt{tag\_in} và tự động bật \texttt{valid\_mem[index] <= 1'b1}, còn \texttt{dirty\_we = 1} cập nhật độc lập cờ \texttt{Dirty} theo Bảng~\ref{tab:tag_truth}. Ở phía đọc, các ngõ ra \texttt{tag\_out}, \texttt{valid\_out}, \texttt{dirty\_out} xuất tổ hợp trực tiếp bằng \texttt{assign} để hoàn tất so sánh Tag trong $1$ chu kỳ (Hình~\ref{fig:tag_array_block}, Bảng~\ref{tab:tag_array_ports}, Đoạn mã~\ref{lst:tag_array}).
+Module \texttt{rtl/tag\_array.v} lưu siêu dữ liệu của $1$ Way gồm ba mảng $128$ phần tử (\texttt{tag\_mem[20:0]}, \texttt{valid\_mem}, \texttt{dirty\_mem}). Khi \texttt{!rst\_n}, cả ba mảng được xóa bất đồng bộ về \texttt{0}. Tại cạnh lên \texttt{posedge clk}, tín hiệu \texttt{tag\_we = 1} nạp \texttt{tag\_in} và tự động bật \texttt{valid\_mem[index] <= 1'b1}, còn \texttt{dirty\_we = 1} cập nhật độc lập cờ \texttt{Dirty} theo Bảng~\ref{tab:tag_truth}. Ở phía đọc, các đầu ra \texttt{tag\_out}, \texttt{valid\_out}, \texttt{dirty\_out} xuất tổ hợp trực tiếp bằng \texttt{assign} để hoàn tất so sánh Tag trong $1$ chu kỳ (Hình~\ref{fig:tag_array_block}, Bảng~\ref{tab:tag_array_ports}, Đoạn mã~\ref{lst:tag_array}).
 
 \begin{figure}[H]
 \centering
@@ -354,7 +353,12 @@ assign word_out = (word_idx == 2'b00) ? line_out[31:0]   :
 \end{lstlisting}
 
 \subsection{Tích hợp đỉnh và các mạch tổ hợp đường dữ liệu trong \texttt{cache\_top.v}}
-Module \texttt{rtl/cache\_top.v} kết nối $6$ thực thể con (\texttt{u\_tag\_way0}, \texttt{u\_data\_way0}, \texttt{u\_tag\_way1}, \texttt{u\_data\_way1}, \texttt{u\_lru\_logic}, \texttt{u\_controller}) với giao diện CPU và DRAM như Bảng~\ref{tab:cache_top_ports} và Hình~\ref{fig:cache_top_arch}. Đồng thời, module tích hợp ba mạch tổ hợp trọng yếu (Đoạn mã~\ref{lst:cache_top}): (1) \textit{Mạch bảo vệ chỉ số} chọn \texttt{current\_index} và \texttt{current\_word\_idx} từ \texttt{cpu\_addr} khi \texttt{STATE\_IDLE} nhưng khóa chặt theo \texttt{latched\_addr} trong suốt quá trình xử lý để tránh lệch Set khi CPU dừng chờ; (2) \textit{Hai bộ so sánh Tag song song} xác định đồng thời \texttt{hit0}, \texttt{hit1}, \texttt{hit = hit0 || hit1} và \texttt{hit\_way = hit1} trong $1$ chu kỳ; (3) \textit{Đường Refill Bypass} kích hoạt bởi \texttt{sel\_refill\_data = 1} tại \texttt{STATE\_REFILL\_UPDATE}, trích trực tiếp Word $32\text{-bit}$ từ \texttt{refill\_line} ra \texttt{cpu\_rdata} song song với chu kỳ ghi SRAM \cite{hennessy_patterson_caqa}, giúp loại bỏ $1$ chu kỳ trễ phụ cho mọi lệnh Read Miss.
+Module \texttt{rtl/cache\_top.v} kết nối $6$ thực thể con (\texttt{u\_tag\_way0}, \texttt{u\_data\_way0}, \texttt{u\_tag\_way1}, \texttt{u\_data\_way1}, \texttt{u\_lru\_logic}, \texttt{u\_controller}) với giao diện CPU và DRAM như Bảng~\ref{tab:cache_top_ports} và Hình~\ref{fig:cache_top_arch}, đồng thời tích hợp ba mạch tổ hợp trọng yếu (Đoạn mã~\ref{lst:cache_top}):
+\begin{itemize}
+    \item Mạch bảo vệ chỉ số: Chọn \texttt{current\_index} và \texttt{current\_word\_idx} từ \texttt{cpu\_addr} khi \texttt{STATE\_IDLE}, nhưng khóa chặt theo \texttt{latched\_addr} trong suốt quá trình xử lý để tránh lệch Set khi CPU dừng chờ.
+    \item Hai bộ so sánh Tag song song: Xác định đồng thời \texttt{hit0}, \texttt{hit1}, \texttt{hit = hit0 || hit1} và \texttt{hit\_way = hit1} trong $1$ chu kỳ.
+    \item Đường Refill Bypass: Kích hoạt bởi \texttt{sel\_\allowbreak refill\_data = 1} tại \texttt{STATE\_\allowbreak REFILL\_UPDATE}, trích trực tiếp Word $32\text{-bit}$ từ \texttt{refill\_line} ra \texttt{cpu\_rdata} song song với chu kỳ ghi SRAM \cite{hennessy_patterson_caqa}, loại bỏ $1$ chu kỳ trễ phụ cho mọi lệnh Read Miss.
+\end{itemize}
 
 \begin{table}[H]
 \centering
@@ -470,21 +474,20 @@ Giám sát & \texttt{hit\_out}, \texttt{miss\_out}, \texttt{state\_out} & Out & 
 
 \noindent\begin{minipage}{\textwidth}
 \begin{lstlisting}[style=verilogstyle, caption={Mạch tổ hợp bảo vệ chỉ số, so sánh Tag và Refill Bypass trong \texttt{rtl/cache\_top.v}}, label={lst:cache_top}]
-// 1. Bao ve chi so Set va Word
+// Lúc IDLE lấy địa chỉ trực tiếp từ cpu\_addr; khi đang xử lý Miss dùng latched\_addr để tránh lệch Set
 wire [INDEX_WIDTH-1:0] current_index = (state_out == `STATE_IDLE) ?
     cpu_addr[`INDEX_MSB:`INDEX_LSB] : latched_addr[`INDEX_MSB:`INDEX_LSB];
-wire [WORD_SEL_WIDTH-1:0] current_word_idx =
-    (state_out == `STATE_IDLE) ? cpu_addr[`WORD_SEL_MSB:`WORD_SEL_LSB]
-                               : latched_addr[`WORD_SEL_MSB:`WORD_SEL_LSB];
+wire [WORD_SEL_WIDTH-1:0] current_word_idx = (state_out == `STATE_IDLE) ?
+    cpu_addr[`WORD_SEL_MSB:`WORD_SEL_LSB] : latched_addr[`WORD_SEL_MSB:`WORD_SEL_LSB];
 
-// 2. So sanh Tag song song tren 2 Way
+// So sánh Tag song song trên cả 2 Way
 wire [TAG_WIDTH-1:0] req_tag = latched_addr[`TAG_MSB:`TAG_LSB];
 wire hit0 = valid0 && (tag0 == req_tag);
 wire hit1 = valid1 && (tag1 == req_tag);
 wire hit  = hit0 || hit1;
 wire hit_way = hit1;
 
-// 3. Read Hit MUX va Refill Bypass
+// Mạch chọn dữ liệu đọc trả về CPU (kèm Refill Bypass tại REFILL\_UPDATE)
 wire [DATA_WIDTH-1:0] hit_rdata = (hit0) ? word_out0 : word_out1;
 assign cpu_rdata = (sel_refill_data) ? refill_rdata : hit_rdata;
 \end{lstlisting}
@@ -663,9 +666,9 @@ Với cấu hình DRAM có $\texttt{LATENCY\_CYCLES} = 6$, mỗi pha truy cập 
 \toprule
 \textbf{Loại truy cập} & \textbf{Đường đi FSM} & \textbf{Phân bổ từng giai đoạn} & \textbf{Tổng độ trễ} \\
 \midrule
-\textbf{Read / Write Hit} & \texttt{IDLE $\to$ COMPARE\_TAG $\to$ IDLE} & \texttt{COMPARE\_TAG} ($1$) & \textbf{1 chu kỳ} ($0$ stall) \\
-\textbf{Clean Miss} & \texttt{IDLE $\to$ COMPARE\_TAG $\to$ FETCH\_MEM $\to$ REFILL\_UPDATE $\to$ IDLE} & \texttt{COMPARE\_TAG} ($1$) + \texttt{FETCH\_MEM} ($8$) + \texttt{REFILL\_UPDATE} ($1$) & \textbf{10 chu kỳ} ($9$ stall) \\
-\textbf{Dirty Miss} & \texttt{IDLE $\to$ COMPARE\_TAG $\to$ WRITE\_BACK $\to$ FETCH\_MEM $\to$ REFILL\_UPDATE $\to$ IDLE} & \texttt{COMPARE\_TAG} ($1$) + \texttt{WRITE\_BACK} ($8$) + \texttt{FETCH\_MEM} ($8$) + \texttt{REFILL\_UPDATE} ($1$) & \textbf{18 chu kỳ} ($17$ stall) \\
+Read / Write Hit & \texttt{IDLE $\to$ COMPARE\_TAG $\to$ IDLE} & \texttt{COMPARE\_TAG} ($1$) & 1 chu kỳ ($0$ stall) \\
+Clean Miss & \texttt{IDLE $\to$ COMPARE\_TAG $\to$ FETCH\_MEM $\to$ REFILL\_UPDATE $\to$ IDLE} & \texttt{COMPARE\_TAG} ($1$) + \texttt{FETCH\_MEM} ($8$) + \texttt{REFILL\_UPDATE} ($1$) & 10 chu kỳ ($9$ stall) \\
+Dirty Miss & \texttt{IDLE $\to$ COMPARE\_TAG $\to$ WRITE\_BACK $\to$ FETCH\_MEM $\to$ REFILL\_UPDATE $\to$ IDLE} & \texttt{COMPARE\_TAG} ($1$) + \texttt{WRITE\_BACK} ($8$) + \texttt{FETCH\_MEM} ($8$) + \texttt{REFILL\_UPDATE} ($1$) & 18 chu kỳ ($17$ stall) \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -904,8 +907,8 @@ end
 \subsection{Các module RTL mở rộng phục vụ thí nghiệm đối chứng}
 Để tiến hành đánh giá khoa học có đối chứng, nhóm triển khai thêm hai cặp module bổ sung dùng chung nguyên tắc định thời với hệ thống chính:
 \begin{itemize}
-    \item \textbf{Đường cơ sở Không có Cache (\texttt{rtl/\allowbreak nocache\_\allowbreak controller.v}, \texttt{sim/\allowbreak direct\_\allowbreak dram\_model.v}):} Máy trạng thái $2$ trạng thái (\texttt{NC\_IDLE}, \texttt{NC\_MEM\_WAIT}) nối CPU $32\text{-bit}$ trực tiếp tới DRAM $32\text{-bit}$ dung lượng $256\,\text{KB}$ dùng chung tham số trễ $L$. Mỗi giao dịch trực tiếp tốn đúng $L + 2 = 8$ chu kỳ (tại $L = 6$) và không chịu $2$ chu kỳ điều khiển Tag/Refill của Cache.
-    \item \textbf{Khối thay thế tham số hóa 4 thuật toán (\texttt{rtl/\allowbreak replacement\_\allowbreak policy.v}, \texttt{rtl/\allowbreak cache\_top\_\allowbreak policy.v}):} Giữ nguyên \texttt{tag\_array}, \texttt{data\_array} và \texttt{cache\_\allowbreak controller}, thay thế khối \texttt{lru\_logic} bằng module tham số hóa \texttt{REPL\_POLICY} hỗ trợ True LRU ($128\,\text{bit}$), FIFO ($128\,\text{bit}$), Random LFSR $16\text{-bit}$ ($16\,\text{bit}$) và LFU bão hòa $4\text{-bit/Way}$ kèm LRU phá hòa ($1{,}152\,\text{bit}$).
+    \item \textit{Đường cơ sở Không có Cache (\texttt{rtl/\allowbreak nocache\_\allowbreak controller.v}, \texttt{sim/\allowbreak direct\_\allowbreak dram\_model.v}):} Máy trạng thái $2$ trạng thái (\texttt{NC\_IDLE}, \texttt{NC\_MEM\_WAIT}) nối CPU $32\text{-bit}$ trực tiếp tới DRAM $32\text{-bit}$ dung lượng $256\,\text{KB}$ dùng chung tham số trễ $L$. Mỗi giao dịch trực tiếp tốn đúng $L + 2 = 8$ chu kỳ (tại $L = 6$) và không chịu $2$ chu kỳ điều khiển Tag/Refill của Cache.
+    \item \textit{Khối thay thế tham số hóa 4 thuật toán (\texttt{rtl/\allowbreak replacement\_\allowbreak policy.v}, \texttt{rtl/\allowbreak cache\_top\_\allowbreak policy.v}):} Giữ nguyên \texttt{tag\_array}, \texttt{data\_array} và \texttt{cache\_\allowbreak controller}, thay thế khối \texttt{lru\_logic} bằng module tham số hóa \texttt{REPL\_POLICY} hỗ trợ True LRU ($128\,\text{bit}$), FIFO ($128\,\text{bit}$), Random LFSR $16\text{-bit}$ ($16\,\text{bit}$) và LFU bão hòa $4\text{-bit/Way}$ kèm LRU phá hòa ($1{,}152\,\text{bit}$).
 \end{itemize}
 
 \section{Phương pháp kiểm chứng và thiết kế thực nghiệm đo hiệu năng}
@@ -936,8 +939,8 @@ scripts\run_benchmarks.bat
 \subsection{Thiết kế hai bộ thực nghiệm benchmark quy mô lớn}
 Ngoài $8$ kịch bản kiểm chứng chức năng định hướng ($26$ giao dịch) trong \texttt{sim/tb\_cache\_top.v}, nhóm xây dựng hai bộ thực nghiệm quy mô $1{,}024\text{--}2{,}048$ truy cập đối chiếu $100\%$ toàn vẹn dữ liệu với \texttt{golden\_mem}:
 \begin{itemize}
-    \item \textbf{Thí nghiệm 1 --- Có Cache so với Không có Cache (\texttt{sim/\allowbreak tb\_cache\_\allowbreak vs\_nocache.v}):} Chạy song song trên $6$ tập tải bao phủ cả điều kiện cục bộ tốt lẫn bất lợi: \texttt{W1\_Sequential\_8KB} ($N=2{,}048$, đọc tuần tự bước $4\,\text{B}$ trên $8\,\text{KB}$), \texttt{W2\_HotLoop\_2KB} ($N=2{,}048$, $75\%$R/$25\%$W lặp $4$ vòng trên $2\,\text{KB}$), \texttt{W3\_Strided\_64B\_8KB} ($N=1{,}024$, bước nhảy $64\,\text{B}$ triệt tiêu cục bộ không gian), \texttt{W4\_WriteHeavy\_2KB} ($N=1{,}024$, $50\%$R/$50\%$W trên $2\,\text{KB}$), \texttt{W5\_Conflict2Way\_2KB} ($N=1{,}024$, luân phiên $2$ khối cùng Set theo bước $2{,}048\,\text{B}$) và \texttt{W6\_Random\_32KB} ($N=1{,}024$, địa chỉ ngẫu nhiên LFSR trên $32\,\text{KB}$); đồng thời quét tham số độ trễ DRAM $L \in \{4, 6, 10, 15\}$ ($60$--$170\,\text{ns}$).
-    \item \textbf{Thí nghiệm 2 --- So sánh 4 thuật toán thay thế đẳng dung lượng $4\,\text{KB}$ (\texttt{sim/tb\_replacement\_compare.v}):} Chạy đồng thời True LRU, FIFO, Random LFSR và LFU $4\text{-bit}$ trên $5$ mẫu tải đặc trưng: \texttt{R1\_Recency\_HotCold} ($A,B,A,C,A,D,A,E$), \texttt{R2\_Freq\_BurstScan} ($A\times 4,B,C,A\times 4,D,E,A\times 4$), \texttt{R3\_Cyclic\_Thrash} (tuần hoàn $A\to B\to C$ trên 2-Way), \texttt{R4\_Phase\_Shift} (pha đầu $A\times 12, B\times 4$ chuyển sang luân phiên $B, C$) và \texttt{R5\_Mixed\_Zipf} ($N=2{,}048$, phân phối hỗn hợp $70\%$ nóng / $20\%$ ấm / $10\%$ lạnh).
+    \item \textit{Thí nghiệm 1 --- Có Cache so với Không có Cache (\texttt{sim/\allowbreak tb\_cache\_\allowbreak vs\_nocache.v}):} Chạy song song trên $6$ tập tải bao phủ cả điều kiện cục bộ tốt lẫn bất lợi: \texttt{W1\_Sequential\_8KB} ($N=2{,}048$, đọc tuần tự bước $4\,\text{B}$ trên $8\,\text{KB}$), \texttt{W2\_HotLoop\_2KB} ($N=2{,}048$, $75\%$R/$25\%$W lặp $4$ vòng trên $2\,\text{KB}$), \texttt{W3\_Strided\_64B\_8KB} ($N=1{,}024$, bước nhảy $64\,\text{B}$ triệt tiêu cục bộ không gian), \texttt{W4\_WriteHeavy\_2KB} ($N=1{,}024$, $50\%$R/$50\%$W trên $2\,\text{KB}$), \texttt{W5\_Conflict2Way\_2KB} ($N=1{,}024$, luân phiên $2$ khối cùng Set theo bước $2{,}048\,\text{B}$) và \texttt{W6\_Random\_32KB} ($N=1{,}024$, địa chỉ ngẫu nhiên LFSR trên $32\,\text{KB}$); đồng thời quét tham số độ trễ DRAM $L \in \{4, 6, 10, 15\}$ ($60$--$170\,\text{ns}$).
+    \item \textit{Thí nghiệm 2 --- So sánh 4 thuật toán thay thế đẳng dung lượng $4\,\text{KB}$ (\texttt{sim/tb\_replacement\_compare.v}):} Chạy đồng thời True LRU, FIFO, Random LFSR và LFU $4\text{-bit}$ trên $5$ mẫu tải đặc trưng: \texttt{R1\_Recency\_HotCold} ($A,B,A,C,A,D,A,E$), \texttt{R2\_Freq\_BurstScan} ($A\times 4,B,C,A\times 4,D,E,A\times 4$), \texttt{R3\_Cyclic\_Thrash} (tuần hoàn $A\to B\to C$ trên 2-Way), \texttt{R4\_Phase\_Shift} (pha đầu $A\times 12, B\times 4$ chuyển sang luân phiên $B, C$) và \texttt{R5\_Mixed\_Zipf} ($N=2{,}048$, phân phối hỗn hợp $70\%$ nóng / $20\%$ ấm / $10\%$ lạnh).
 \end{itemize}
 
 \end{document}
