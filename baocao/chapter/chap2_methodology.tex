@@ -915,7 +915,7 @@ end
 \label{sec:exp_method}
 
 \subsection{Testbench tự kiểm tra và phương pháp đo định lượng}
-Tất cả các testbench tạo xung nhịp danh định $100\,\text{MHz}$ ($T_{\text{clk}} = 10\,\text{ns}$) bằng \texttt{always \#5 clk = \textasciitilde{}clk}. Trong \texttt{sim/tb\_cache\_top.v}, hai tác vụ \texttt{cpu\_read} và \texttt{cpu\_write} chờ sau cạnh lên xung nhịp một khoảng delta \texttt{\#1} trước khi lấy mẫu \texttt{cpu\_ready} và đối chiếu dữ liệu đọc về nhằm loại bỏ hoàn toàn nguy cơ \textit{race condition} (Đoạn mã~\ref{lst:tb_selfcheck}). Các bộ đếm phần cứng tự động đo tổng độ trễ tích cực $\sum_{i=1}^{N} L_i$, thời gian thực thi $T_{\text{exec}} = \text{Total Cycles} \times 10\,\text{ns}$, số chu kỳ stall $\sum_{i=1}^{N}(L_i - 1)$, AMAT, Speedup và tổng số giao dịch DRAM (số xung \texttt{mem\_ready = 1}); các lệnh biên dịch và chạy tự động được liệt kê trong Đoạn mã~\ref{lst:sim_cmds}.
+Tất cả các testbench tạo xung nhịp danh định $100\,\text{MHz}$ với chu kỳ $T_{\text{clk}} = 10\,\text{ns}$ bằng câu lệnh \texttt{always \#5 clk = \textasciitilde{}clk}. Trong \texttt{sim/tb\_cache\_top.v}, hai tác vụ \texttt{cpu\_read} và \texttt{cpu\_write} chờ sau cạnh lên xung nhịp một khoảng trễ delta \texttt{\#1} trước khi lấy mẫu \texttt{cpu\_ready} và đối chiếu dữ liệu đọc về nhằm loại bỏ hoàn toàn nguy cơ \textit{race condition}, như minh họa trong Đoạn mã~\ref{lst:tb_selfcheck}. Các bộ đếm trong testbench tự động thống kê tổng độ trễ tích cực $\sum_{i=1}^{N} L_i$, thời gian thực thi $T_{\text{exec}} = \text{Total Cycles} \times 10\,\text{ns}$, tổng số chu kỳ stall $\sum_{i=1}^{N}(L_i - 1)$, giá trị AMAT, Speedup và tổng số giao dịch DRAM được đếm theo số xung \texttt{mem\_ready = 1}. Chuỗi lệnh biên dịch và chạy kiểm chứng tự động được liệt kê trong Đoạn mã~\ref{lst:sim_cmds}.
 
 \begin{lstlisting}[style=verilogstyle, caption={Cơ chế lấy mẫu \texttt{\#1} chống race condition và tự kiểm tra trong \texttt{sim/tb\_cache\_top.v}}, label={lst:tb_selfcheck}]
 @(posedge clk); #1; cycles = cycles + 1;
@@ -937,10 +937,25 @@ scripts\run_benchmarks.bat
 \end{lstlisting}
 
 \subsection{Thiết kế hai bộ thực nghiệm benchmark quy mô lớn}
-Ngoài $8$ kịch bản kiểm chứng chức năng định hướng ($26$ giao dịch) trong \texttt{sim/tb\_cache\_top.v}, nhóm xây dựng hai bộ thực nghiệm quy mô $1{,}024\text{--}2{,}048$ truy cập đối chiếu $100\%$ toàn vẹn dữ liệu với \texttt{golden\_mem}:
+Bên cạnh $8$ kịch bản kiểm chứng chức năng định hướng gồm $26$ giao dịch trong \texttt{sim/tb\_cache\_top.v}, nhóm xây dựng hai bộ thực nghiệm quy mô từ $1{,}024$ đến $2{,}048$ truy cập và đối chiếu $100\%$ toàn vẹn dữ liệu với mảng tham chiếu \texttt{golden\_mem}:
 \begin{itemize}
-    \item \textit{Thí nghiệm 1 --- Có Cache so với Không có Cache (\texttt{sim/\allowbreak tb\_cache\_\allowbreak vs\_nocache.v}):} Chạy song song trên $6$ tập tải bao phủ cả điều kiện cục bộ tốt lẫn bất lợi: \texttt{W1\_Sequential\_8KB} ($N=2{,}048$, đọc tuần tự bước $4\,\text{B}$ trên $8\,\text{KB}$), \texttt{W2\_HotLoop\_2KB} ($N=2{,}048$, $75\%$R/$25\%$W lặp $4$ vòng trên $2\,\text{KB}$), \texttt{W3\_Strided\_64B\_8KB} ($N=1{,}024$, bước nhảy $64\,\text{B}$ triệt tiêu cục bộ không gian), \texttt{W4\_WriteHeavy\_2KB} ($N=1{,}024$, $50\%$R/$50\%$W trên $2\,\text{KB}$), \texttt{W5\_Conflict2Way\_2KB} ($N=1{,}024$, luân phiên $2$ khối cùng Set theo bước $2{,}048\,\text{B}$) và \texttt{W6\_Random\_32KB} ($N=1{,}024$, địa chỉ ngẫu nhiên LFSR trên $32\,\text{KB}$); đồng thời quét tham số độ trễ DRAM $L \in \{4, 6, 10, 15\}$ ($60$--$170\,\text{ns}$).
-    \item \textit{Thí nghiệm 2 --- So sánh 4 thuật toán thay thế đẳng dung lượng $4\,\text{KB}$ (\texttt{sim/tb\_replacement\_compare.v}):} Chạy đồng thời True LRU, FIFO, Random LFSR và LFU $4\text{-bit}$ trên $5$ mẫu tải đặc trưng: \texttt{R1\_Recency\_HotCold} ($A,B,A,C,A,D,A,E$), \texttt{R2\_Freq\_BurstScan} ($A\times 4,B,C,A\times 4,D,E,A\times 4$), \texttt{R3\_Cyclic\_Thrash} (tuần hoàn $A\to B\to C$ trên 2-Way), \texttt{R4\_Phase\_Shift} (pha đầu $A\times 12, B\times 4$ chuyển sang luân phiên $B, C$) và \texttt{R5\_Mixed\_Zipf} ($N=2{,}048$, phân phối hỗn hợp $70\%$ nóng / $20\%$ ấm / $10\%$ lạnh).
+    \item \textit{Thí nghiệm 1 --- Có Cache so với Không có Cache:} Chạy trên \texttt{sim/\allowbreak tb\_cache\_\allowbreak vs\_nocache.v} song song qua $6$ tập tải bao phủ cả điều kiện cục bộ thuận lợi lẫn bất lợi, đồng thời quét tham số độ trễ DRAM $L \in \{4, 6, 10, 15\}$ tương ứng từ $60\,\text{ns}$ đến $170\,\text{ns}$:
+    \begin{itemize}
+        \item \texttt{W1\_Sequential\_8KB}: $2{,}048$ truy cập đọc tuần tự bước $4\,\text{B}$ trên vùng nhớ $8\,\text{KB}$.
+        \item \texttt{W2\_HotLoop\_2KB}: $2{,}048$ truy cập gồm $75\%$ đọc và $25\%$ ghi lặp $4$ vòng trên vùng $2\,\text{KB}$.
+        \item \texttt{W3\_Strided\_64B\_8KB}: $1{,}024$ truy cập theo bước nhảy $64\,\text{B}$ trên vùng $8\,\text{KB}$ nhằm triệt tiêu tính cục bộ không gian.
+        \item \texttt{W4\_WriteHeavy\_2KB}: $1{,}024$ truy cập với tỷ lệ $50\%$ đọc và $50\%$ ghi trên vùng $2\,\text{KB}$.
+        \item \texttt{W5\_Conflict2Way\_2KB}: $1{,}024$ truy cập luân phiên hai khối cùng Set theo bước $2{,}048\,\text{B}$.
+        \item \texttt{W6\_Random\_32KB}: $1{,}024$ truy cập tại địa chỉ giả ngẫu nhiên sinh bởi LFSR trên vùng $32\,\text{KB}$.
+    \end{itemize}
+    \item \textit{Thí nghiệm 2 --- So sánh 4 thuật toán thay thế đẳng dung lượng $4\,\text{KB}$:} Chạy trên \texttt{sim/\allowbreak tb\_replacement\_\allowbreak compare.v} để đánh giá đồng thời True LRU, FIFO, Random LFSR và LFU $4\text{-bit}$ trên $5$ mẫu tải đặc trưng:
+    \begin{itemize}
+        \item \texttt{R1\_Recency\_HotCold}: chuỗi xen kẽ khối nóng và các khối lạnh $A, B, A, C$, $A, D, A, E$.
+        \item \texttt{R2\_Freq\_BurstScan}: truy cập tần suất cao vào khối $A$ xen kẽ các đợt quét lạnh theo mẫu $A\times 4, B, C, A\times 4, D, E, A\times 4$.
+        \item \texttt{R3\_Cyclic\_Thrash}: truy cập xoay vòng $A \to B \to C$ trên cùng Set của kiến trúc 2-Way.
+        \item \texttt{R4\_Phase\_Shift}: pha đầu tập trung $A\times 12, B\times 4$ rồi chuyển sang pha luân phiên $B, C$.
+        \item \texttt{R5\_Mixed\_Zipf}: $2{,}048$ truy cập mô phỏng phân phối thực tế với $70\%$ vùng nóng, $20\%$ vùng ấm và $10\%$ vùng lạnh.
+    \end{itemize}
 \end{itemize}
 
 \end{document}
