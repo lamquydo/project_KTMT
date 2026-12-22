@@ -5,7 +5,7 @@
 \chapter*{Tóm tắt đóng góp của các thành viên}
 \addcontentsline{toc}{chapter}{Tóm tắt đóng góp của các thành viên}
 
-Dự án đồ án học phần \textit{Kiến trúc máy tính} thực hiện đề tài ``Mô phỏng Cache sử dụng Verilog''. Mức độ đóng góp của từng thành viên được đánh giá khách quan căn cứ vào khối lượng mã nguồn RTL/mô phỏng hoàn thiện, độ phức tạp kỹ thuật, vai trò tích hợp hệ thống và chất lượng tài liệu bàn giao, sắp xếp theo thứ tự từ cao đến thấp như bảng tổng hợp dưới đây.
+Đồ án học phần \textit{Kiến trúc máy tính} thực hiện đề tài ``Mô phỏng Cache sử dụng Verilog''. Mức độ đóng góp của từng thành viên được nhóm thống nhất dựa trên khối lượng mã nguồn RTL/Testbench, phần tích hợp hệ thống và tài liệu báo cáo đảm nhiệm, sắp xếp từ cao đến thấp trong bảng dưới đây.
 
 \vspace{6pt}
 \noindent{\small\textit{Tổng hợp phân công và đóng góp của các thành viên Nhóm 3}}\par\vspace{4pt}
@@ -16,13 +16,13 @@ Dự án đồ án học phần \textit{Kiến trúc máy tính} thực hiện �
 \toprule
 \textbf{Họ và tên} & \textbf{MSSV} & \textbf{Tỷ lệ} & \textbf{Vai trò \& Khối công việc chính} & \textbf{Ký tên} \\
 \midrule
-Lâm Quý Đô {\tiny (Nhóm trưởng)} & 202418868 & 32\% & Quản trị kho GitHub; thiết kế \texttt{lru\_logic.v}, \texttt{main\_memory\_model.v}; mở rộng RTL/benchmark đối chứng (\texttt{nocache\_\allowbreak controller.v}, \texttt{replacement\_\allowbreak policy.v}, \texttt{cache\_top\_\allowbreak policy.v}, \texttt{tb\_replacement\_\allowbreak compare.v}); vẽ biểu đồ Python; tổng hợp \& biên tập báo cáo cuối kỳ. & \\
+Lâm Quý Đô {\tiny (Nhóm trưởng)} & 202418868 & 32\% & Quản lý kho GitHub; thiết kế \texttt{lru\_logic.v}, \texttt{main\_memory\_model.v}; mở rộng RTL/benchmark đối chứng (\texttt{nocache\_\allowbreak controller.v}, \texttt{direct\_\allowbreak dram\_model.v}, \texttt{replacement\_\allowbreak policy.v}, \texttt{cache\_top\_\allowbreak policy.v}, \texttt{tb\_replacement\_\allowbreak compare.v}); vẽ biểu đồ Python; tổng hợp \& biên tập báo cáo cuối kỳ. & \\
 \addlinespace[2pt]
 Nguyễn Thiện Nhân & 202418956 & 26\% & Xây dựng testbench kiểm chứng 8 kịch bản (\texttt{tb\_cache\_top.v}) và benchmark đối chứng (\texttt{tb\_cache\_\allowbreak vs\_nocache.v}); thiết lập GTKWave (\texttt{waves/*.gtkw}); phân tích dạng sóng, AMAT, Speedup; soạn slide và chương Kết quả \& Bàn luận. & \\
 \addlinespace[2pt]
 Hoàng Vũ Tùng & 202419012 & 22\% & Nghiên cứu lý thuyết Cache, phân hoạch địa chỉ 32-bit, ngân sách SRAM ($38{,}784\,\text{bit}$); thiết kế Datapath và tích hợp đỉnh (\texttt{cache\_defines.vh}, \texttt{tag\_array.v}, \texttt{data\_array.v}, \texttt{cache\_top.v}); soạn slide và phần Giới thiệu, Datapath. & \\
 \addlinespace[2pt]
-Ngô Trường Phúc & 202418964 & 20\% & Thiết kế bộ điều khiển FSM 5 trạng thái (\texttt{cache\_controller.v}), mạch chốt trạng thái, mạch trộn từ Write-Allocate (\texttt{merged\_line}); phân tích định thời $1/10/18$ chu kỳ và cơ chế bắt tay chống giao dịch ảo; soạn slide và phần Bộ điều khiển. & \\
+Ngô Trường Phúc & 202418964 & 20\% & Thiết kế bộ điều khiển FSM 5 trạng thái (\texttt{cache\_controller.v}), mạch chốt trạng thái, mạch trộn Word Write-Allocate (\texttt{merged\_line}); phân tích định thời $1/10/18$ chu kỳ và cơ chế handshake chống giao dịch ảo; soạn slide và phần Bộ điều khiển. & \\
 \bottomrule
 \end{tabularx}\par
 }
@@ -32,16 +32,16 @@ Ngô Trường Phúc & 202418964 & 20\% & Thiết kế bộ điều khiển FSM 
 \subsection*{Mô tả chi tiết đóng góp của từng thành viên}
 
 \subsubsection*{1. Lâm Quý Đô --- MSSV: 202418868}
-Với vai trò nhóm trưởng, Lâm Quý Đô lập kế hoạch tổng thể và quản trị kho GitHub của nhóm. Về phần cứng cốt lõi, thành viên thiết kế thuật toán True LRU \texttt{rtl/lru\_logic.v} ($128 \times 1\,\text{bit}$, chọn nạn nhân $3$ mức ưu tiên) và mô hình DRAM \texttt{sim/main\_memory\_model.v} ($256\,\text{KB}$, độ trễ cấu hình, khóa chống giao dịch ảo). Ngoài ra, thành viên phát triển toàn bộ hạ tầng thí nghiệm đối chứng (\texttt{nocache\_\allowbreak controller.v}, \texttt{direct\_\allowbreak dram\_model.v}, \texttt{replacement\_\allowbreak policy.v}, \texttt{cache\_top\_\allowbreak policy.v}, \texttt{tb\_replacement\_\allowbreak compare.v}), script \texttt{run\_\allowbreak benchmarks.bat}, \texttt{plot\_\allowbreak benchmarks.py}, và chủ trì hợp nhất, chuẩn hóa APA/IEEE cho báo cáo cuối kỳ.
+Với vai trò nhóm trưởng, Lâm Quý Đô lập kế hoạch tổng thể và quản lý kho GitHub của nhóm. Về phần cứng cốt lõi, Đô thiết kế thuật toán True LRU \texttt{rtl/lru\_logic.v} ($128 \times 1\,\text{bit}$, chọn victim $3$ mức ưu tiên) và mô hình DRAM \texttt{sim/main\_memory\_model.v} ($256\,\text{KB}$, độ trễ cấu hình được, cơ chế chống giao dịch ảo). Đô cũng viết các mô-đun và benchmark đối chứng (\texttt{nocache\_\allowbreak controller.v}, \texttt{direct\_\allowbreak dram\_model.v}, \texttt{replacement\_\allowbreak policy.v}, \texttt{cache\_top\_\allowbreak policy.v}, \texttt{tb\_replacement\_\allowbreak compare.v}), script \texttt{run\_\allowbreak benchmarks.bat}, \texttt{plot\_\allowbreak benchmarks.py}, đồng thời tổng hợp và chuẩn hóa APA/IEEE cho báo cáo cuối kỳ.
 
 \subsubsection*{2. Nguyễn Thiện Nhân --- MSSV: 202418956}
-Nguyễn Thiện Nhân đảm nhiệm kiểm chứng thiết kế và phân tích thực nghiệm. Thành viên xây dựng testbench tự kiểm tra \texttt{sim/tb\_cache\_top.v} ($8$ kịch bản, $26$ giao dịch, $0$ lỗi) với cơ chế lấy mẫu chống race condition, đo chu kỳ/AMAT tự động, và benchmark đối chứng \texttt{sim/tb\_cache\_\allowbreak vs\_nocache.v} trên $6$ tập tải, $4$ mức trễ DRAM. Thành viên dựng $5$ cấu hình GTKWave (\texttt{waves/bieu\_do\_1..5.gtkw}), chụp chú thích dạng sóng $8$ kịch bản, phân tích Speedup/AMAT/lưu lượng DRAM và biên soạn chương Kết quả \& Bàn luận cùng slide kiểm thử.
+Nguyễn Thiện Nhân đảm nhiệm kiểm chứng thiết kế và phân tích thực nghiệm. Nhân xây dựng testbench tự kiểm tra \texttt{sim/tb\_cache\_top.v} ($8$ kịch bản, $26$ giao dịch, $0$ lỗi) với cơ chế lấy mẫu chống race condition, đo chu kỳ/AMAT tự động, và benchmark đối chứng \texttt{sim/tb\_cache\_\allowbreak vs\_nocache.v} trên $6$ workload, $4$ mức trễ DRAM. Đồng thời, Nhân dựng $5$ cấu hình GTKWave (\texttt{waves/bieu\_do\_1..5.gtkw}), chụp và chú thích dạng sóng $8$ kịch bản, phân tích Speedup/AMAT/lưu lượng DRAM và biên soạn chương Kết quả \& Bàn luận cùng slide kiểm thử.
 
 \subsubsection*{3. Hoàng Vũ Tùng --- MSSV: 202419012}
-Hoàng Vũ Tùng phụ trách cơ sở lý thuyết bộ nhớ đệm và toàn bộ đường dữ liệu mức RTL: định nghĩa hằng số \texttt{rtl/cache\_defines.vh}, phân rã địa chỉ $32\text{-bit}$, tính ngân sách SRAM ($38{,}784\,\text{bit}$); thiết kế hai mảng nhớ \texttt{rtl/tag\_array.v} (Tag, Valid, Dirty) và \texttt{rtl/data\_array.v} (ghi $128\text{-bit}$/$32\text{-bit}$, đọc MUX 4-1); tích hợp module đỉnh \texttt{rtl/cache\_top.v} gồm mạch bảo vệ chỉ số, hai bộ so sánh Tag song song và đường Refill Bypass; biên soạn phần Giới thiệu, Datapath và slide phần 1.
+Hoàng Vũ Tùng phụ trách cơ sở lý thuyết Cache và toàn bộ Datapath mức RTL: định nghĩa hằng số \texttt{rtl/cache\_defines.vh}, phân rã địa chỉ $32\text{-bit}$, tính tổng dung lượng SRAM ($38{,}784\,\text{bit}$); thiết kế hai mảng nhớ \texttt{rtl/tag\_array.v} (Tag, Valid, Dirty) và \texttt{rtl/data\_array.v} (ghi $128\text{-bit}$/$32\text{-bit}$, đọc MUX 4-1); tích hợp module đỉnh \texttt{rtl/cache\_top.v} gồm mạch bảo vệ chỉ số, hai bộ so sánh Tag song song và đường Refill Bypass; biên soạn phần Giới thiệu, Datapath và slide phần 1.
 
 \subsubsection*{4. Ngô Trường Phúc --- MSSV: 202418964}
-Ngô Trường Phúc thiết kế bộ điều khiển trung tâm \texttt{rtl/cache\_controller.v}, gồm FSM $5$ trạng thái, $7$ thanh ghi chốt yêu cầu CPU, thông tin nạn nhân, dữ liệu DRAM và logic tái tạo địa chỉ Write-Back. Thành viên hiện thực mạch trộn từ \texttt{merged\_line} cho Write-Allocate, tín hiệu \texttt{mem\_req = \textasciitilde{}mem\_ready} chống giao dịch ảo phía Cache, phân tích định thời $1/10/18$ chu kỳ, và biên soạn phần Bộ điều khiển cho báo cáo cùng bài thuyết trình.
+Ngô Trường Phúc thiết kế bộ điều khiển trung tâm \texttt{rtl/cache\_controller.v}, gồm FSM $5$ trạng thái, $7$ thanh ghi chốt yêu cầu CPU, thông tin victim, dữ liệu DRAM và logic tái tạo địa chỉ Write-Back. Phúc hiện thực mạch trộn Word \texttt{merged\_line} cho Write-Allocate, tín hiệu \texttt{mem\_req = \textasciitilde{}mem\_ready} chống giao dịch ảo phía Cache, phân tích định thời $1/10/18$ chu kỳ, và biên soạn phần Bộ điều khiển cho báo cáo cùng bài thuyết trình.
 
 \vspace{6pt}
 \noindent\textit{Lời cảm ơn.} Nhóm 3 xin chân thành cảm ơn PGS.TS. Nguyễn Đình Hân đã tận tình giảng dạy, định hướng phương pháp nghiên cứu và đóng góp nhiều nhận xét quý báu giúp nhóm hoàn thành tốt đồ án học phần \textit{Kiến trúc máy tính}.\par}

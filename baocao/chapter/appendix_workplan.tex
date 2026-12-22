@@ -4,22 +4,22 @@
 \chapter{Kế hoạch làm việc của nhóm}
 \label{app:workplan}
 
-Phụ lục~\ref{app:workplan} trình bày chi tiết kế hoạch triển khai, phân công nhiệm vụ theo từng giai đoạn, biểu đồ tiến độ Gantt và quy trình phối hợp kiểm soát chất lượng của nhóm trong $5$ tuần thực hiện đồ án, từ ngày 09/11 đến ngày 13/12/2026.
+Phụ lục~\ref{app:workplan} trình bày kế hoạch triển khai, phân công theo từng tuần, biểu đồ tiến độ Gantt và cách phối hợp kiểm tra chéo của nhóm trong $5$ tuần thực hiện đồ án (từ 09/11 đến 13/12/2026).
 
 \section{Tổng quan giai đoạn và cấu trúc phân rã công việc}
 
-Để bảo đảm hoàn thành trọn vẹn sản phẩm cốt lõi cùng bài thuyết trình trước mốc trình bày ngày 24/11/2026, sau đó mở rộng thực nghiệm đối chứng và hoàn thiện báo cáo cuối kỳ, nhóm chia toàn bộ dự án thành $5$ giai đoạn chính với các cột mốc nghiệm thu rõ ràng trên kho mã nguồn GitHub:
+Để kịp hoàn thành phần cốt lõi và bài thuyết trình vào ngày 24/11/2026, sau đó mới mở rộng các thí nghiệm đối chứng và viết báo cáo cuối kỳ, nhóm chia tiến độ làm $5$ giai đoạn gắn với từng tuần trên GitHub:
 \begin{enumerate}
-    \item \textit{Giai đoạn 1, Tuần 1 từ 09/11 đến 15/11/2026:} Khởi tạo đề tài, nghiên cứu giáo trình Patterson \& Hennessy \cite{patterson_hennessy_cod}, thống nhất thông số kiến trúc gồm dung lượng $4\,\text{KB}$, độ kết hợp 2-Way, kích thước cache line $16\,\text{B}$, chính sách Write-Back kèm Write-Allocate và thay thế True LRU. Nhóm hoàn tất phân hoạch địa chỉ $32\text{-bit}$, thiết kế sơ đồ Datapath cùng FSM $5$ trạng thái, dựng khung kho mã nguồn GitHub và bắt đầu hiện thực $6$ tệp RTL cốt lõi gồm \texttt{cache\_\allowbreak defines.vh}, \texttt{tag\_\allowbreak array.v}, \texttt{data\_\allowbreak array.v}, \texttt{cache\_\allowbreak top.v}, \texttt{cache\_\allowbreak controller.v} và \texttt{lru\_\allowbreak logic.v}.
-    \item \textit{Giai đoạn 2, Tuần 2 từ 16/11 đến 22/11/2026:} Hoàn thiện mã nguồn RTL cốt lõi, mô hình DRAM \texttt{main\_\allowbreak memory\_\allowbreak model.v} và testbench $8$ kịch bản \texttt{tb\_\allowbreak cache\_\allowbreak top.v}; tích hợp hệ thống, gỡ lỗi giao dịch ảo trên bus DRAM đạt $0$ lỗi kiểm chứng. Trong nửa cuối tuần, nhóm dựng $5$ tệp cấu hình dạng sóng GTKWave trong thư mục \texttt{waves/}, hoàn thiện $3$ tài liệu kỹ thuật trong \texttt{docs/} cùng \texttt{README.md}, xây dựng trọn bộ slide thuyết trình \LaTeX{} Beamer trong thư mục \texttt{slide/} và tổng duyệt thuyết trình trước hạn trình bày.
-    \item \textit{Giai đoạn 3, Tuần 3 từ 23/11 đến 29/11/2026:} Rà soát hoàn thiện lần cuối để nộp sản phẩm cốt lõi và thuyết trình bảo vệ trên lớp vào ngày 24/11/2026. Từ ngày 25/11 đến 29/11, nhóm triển khai các kiến trúc RTL mở rộng phục vụ đánh giá đối chứng gồm cấu hình baseline Không có Cache với \texttt{nocache\_\allowbreak controller.v}, \texttt{direct\_\allowbreak dram\_\allowbreak model.v} và khối thay thế đa thuật toán với \texttt{replacement\_\allowbreak policy.v}, \texttt{cache\_\allowbreak top\_\allowbreak policy.v}.
-    \item \textit{Giai đoạn 4, Tuần 4 từ 30/11 đến 06/12/2026:} Xây dựng và chạy hai bộ benchmark quy mô lớn trên \texttt{tb\_\allowbreak cache\_\allowbreak vs\_nocache.v} với $6$ tập tải kèm quét $4$ mức độ trễ DRAM và \texttt{tb\_\allowbreak replacement\_\allowbreak compare.v} với $5$ tập tải so sánh $4$ thuật toán thay thế; đối chiếu khớp $100\%$ với \texttt{golden\_mem}, xuất các tệp dữ liệu CSV và viết script Python trực quan hóa toàn bộ biểu đồ hiệu năng.
-    \item \textit{Giai đoạn 5, Tuần 5 từ 07/12 đến 13/12/2026:} Tập trung biên soạn hoàn chỉnh toàn bộ báo cáo cuối kỳ bằng \LaTeX{} trong thư mục \texttt{baocao/}, chuẩn hóa định dạng theo chuẩn APA 7th và trích dẫn số IEEE, kiểm tra chéo tính nhất quán số liệu giữa mã nguồn, CSV và biểu đồ, hoàn thiện phụ lục và nộp báo cáo cuối kỳ.
+    \item \textit{Tuần 1 (09/11--15/11/2026):} Khởi tạo đề tài, nghiên cứu giáo trình Patterson \& Hennessy \cite{patterson_hennessy_cod}, thống nhất thông số kiến trúc gồm dung lượng $4\,\text{KB}$, 2-Way Set-Associative, kích thước Cache line $16\,\text{B}$, chính sách Write-Back kèm Write-Allocate và thay thế True LRU. Nhóm hoàn tất phân hoạch địa chỉ $32\text{-bit}$, thiết kế sơ đồ Datapath cùng FSM $5$ trạng thái, dựng khung kho mã nguồn GitHub và bắt đầu hiện thực $6$ tệp RTL cốt lõi gồm \texttt{cache\_\allowbreak defines.vh}, \texttt{tag\_\allowbreak array.v}, \texttt{data\_\allowbreak array.v}, \texttt{cache\_\allowbreak top.v}, \texttt{cache\_\allowbreak controller.v} và \texttt{lru\_\allowbreak logic.v}.
+    \item \textit{Tuần 2 (16/11--22/11/2026):} Hoàn thiện mã nguồn RTL cốt lõi, mô hình DRAM \texttt{main\_\allowbreak memory\_\allowbreak model.v} và Testbench $8$ kịch bản \texttt{tb\_\allowbreak cache\_\allowbreak top.v}; tích hợp hệ thống, gỡ lỗi giao dịch ảo trên bus DRAM đạt $0$ lỗi kiểm chứng. Trong nửa cuối tuần, nhóm dựng $5$ tệp cấu hình dạng sóng GTKWave trong thư mục \texttt{waves/}, hoàn thiện $3$ tài liệu kỹ thuật trong \texttt{docs/} cùng \texttt{README.md}, xây dựng slide thuyết trình \LaTeX{} Beamer trong thư mục \texttt{slide/} và chạy thử bài thuyết trình.
+    \item \textit{Tuần 3 (23/11--29/11/2026):} Rà soát hoàn thiện lần cuối để nộp sản phẩm cốt lõi và thuyết trình trên lớp vào ngày 24/11/2026. Từ ngày 25/11 đến 29/11, nhóm triển khai các kiến trúc RTL mở rộng phục vụ đánh giá đối chứng gồm cấu hình Baseline không có Cache với \texttt{nocache\_\allowbreak controller.v}, \texttt{direct\_\allowbreak dram\_\allowbreak model.v} và khối thay thế đa thuật toán với \texttt{replacement\_\allowbreak policy.v}, \texttt{cache\_\allowbreak top\_\allowbreak policy.v}.
+    \item \textit{Tuần 4 (30/11--06/12/2026):} Xây dựng và chạy hai bộ Benchmark trên \texttt{tb\_\allowbreak cache\_\allowbreak vs\_nocache.v} với $6$ workload kèm quét $4$ mức độ trễ DRAM và \texttt{tb\_\allowbreak replacement\_\allowbreak compare.v} với $5$ workload so sánh $4$ thuật toán thay thế; đối chiếu khớp $100\%$ với \texttt{golden\_mem}, xuất các tệp dữ liệu CSV và viết script Python vẽ biểu đồ hiệu năng từ bộ dữ liệu này.
+    \item \textit{Tuần 5 (07/12--13/12/2026):} Biên soạn báo cáo cuối kỳ bằng \LaTeX{} trong thư mục \texttt{baocao/}, chuẩn hóa định dạng theo chuẩn APA 7th và trích dẫn số IEEE, kiểm tra chéo tính nhất quán số liệu giữa mã nguồn, CSV và biểu đồ, hoàn thiện phụ lục và nộp báo cáo.
 \end{enumerate}
 
 \section{Bảng kế hoạch làm việc chi tiết theo tuần}
 
-Bảng~\ref{tab:workplan_detail} chi tiết hóa từng đầu việc, mốc thời gian thực hiện, phân công chủ trì phối hợp và sản phẩm bàn giao tương ứng của cả bốn thành viên xuyên suốt $5$ tuần.
+Bảng~\ref{tab:workplan_detail} tóm tắt công việc, mốc thời gian, người phụ trách và sản phẩm của từng tuần trong $5$ tuần thực hiện.
 
 \begin{table}[H]
 \centering
@@ -32,11 +32,11 @@ Bảng~\ref{tab:workplan_detail} chi tiết hóa từng đầu việc, mốc th�
 \toprule
 \textbf{Tuần} & \textbf{Thời gian} & \textbf{Nội dung công việc chính} & \textbf{Phụ trách} & \textbf{Sản phẩm bàn giao} & \textbf{Trạng thái} \\
 \midrule
-1 & 09/11 -- 15/11 & Khảo sát đề tài, thống nhất đặc tả Cache 4\,KB 2-Way, phân hoạch địa chỉ 32-bit, thiết kế Datapath cùng FSM 5 trạng thái và khởi tạo khung RTL trên GitHub. & Đô, Tùng chủ trì, Phúc, Nhân & \texttt{README.md}, \texttt{cache\_defines.vh}, sơ đồ Datapath và FSM & Hoàn thành \\
-2 & 16/11 -- 22/11 & Hoàn thiện RTL cốt lõi, mô hình DRAM và testbench 8 kịch bản đạt 0 lỗi; dựng dạng sóng GTKWave, viết tài liệu \texttt{docs/}, làm slide Beamer và tổng duyệt thuyết trình. & Tùng, Phúc, Nhân chủ trì, Đô & \texttt{rtl/*.v}, \texttt{tb\_cache\_top.v}, \texttt{waves/*.gtkw}, \texttt{docs/}, \texttt{slide/main.pdf} & Hoàn thành \\
-3 & 23/11 -- 29/11 & Nộp sản phẩm cốt lõi và thuyết trình ngày 24/11/2026; từ 25/11 triển khai RTL đối chứng Không Cache và đa thuật toán thay thế gồm LRU, FIFO, Random, LFU. & Cả nhóm thuyết trình; Đô chủ trì mở rộng, Nhân & Bản trình bày ngày 24/11, \texttt{nocache\_\allowbreak controller.v}, \texttt{replacement\_\allowbreak policy.v} & Hoàn thành \\
-4 & 30/11 -- 06/12 & Chạy benchmark 6 tập tải kèm quét 4 mức độ trễ DRAM và 5 tập tải thay thế; đối chiếu 0 lỗi với \texttt{golden\_mem}, xuất CSV và vẽ biểu đồ Python. & Đô, Nhân chủ trì, Tùng, Phúc & \texttt{tb\_cache\_\allowbreak vs\_nocache.v}, \texttt{tb\_replacement\_\allowbreak compare.v}, \texttt{sim/results\_*.csv}, \texttt{plot\_\allowbreak benchmarks.py} & Hoàn thành \\
-5 & 07/12 -- 13/12 & Viết hoàn chỉnh toàn bộ báo cáo cuối kỳ bằng \LaTeX{}, chuẩn hóa APA 7th và trích dẫn số IEEE, rà soát chéo số liệu và nộp báo cáo. & Cả nhóm & \texttt{baocao/main.pdf}, mã nguồn \LaTeX{} hoàn chỉnh & Hoàn thành \\
+1 & 09/11 -- 15/11 & Khảo sát đề tài, thống nhất đặc tả Cache 4\,KB 2-Way Set-Associative, phân hoạch địa chỉ 32-bit, thiết kế Datapath cùng FSM 5 trạng thái và khởi tạo khung RTL trên GitHub. & Đô, Tùng chủ trì, Phúc, Nhân & \texttt{README.md}, \texttt{cache\_defines.vh}, sơ đồ Datapath và FSM & Hoàn thành \\
+2 & 16/11 -- 22/11 & Hoàn thiện RTL cốt lõi, mô hình DRAM và Testbench 8 kịch bản đạt 0 lỗi; dựng dạng sóng GTKWave, viết tài liệu \texttt{docs/}, làm slide Beamer và chạy thử bài thuyết trình. & Tùng, Phúc, Nhân chủ trì, Đô & \texttt{rtl/*.v}, \texttt{tb\_cache\_top.v}, \texttt{waves/*.gtkw}, \texttt{docs/}, \texttt{slide/main.pdf} & Hoàn thành \\
+3 & 23/11 -- 29/11 & Nộp sản phẩm cốt lõi và thuyết trình ngày 24/11/2026; từ 25/11 triển khai RTL đối chứng Baseline không có Cache và đa thuật toán thay thế gồm LRU, FIFO, Random, LFU. & Cả nhóm thuyết trình; Đô chủ trì mở rộng, Nhân & Bản trình bày ngày 24/11, \texttt{nocache\_\allowbreak controller.v}, \texttt{replacement\_\allowbreak policy.v} & Hoàn thành \\
+4 & 30/11 -- 06/12 & Chạy Benchmark $6$ workload kèm quét $4$ mức độ trễ DRAM và $5$ workload thay thế; đối chiếu $0$ lỗi với \texttt{golden\_mem}, xuất CSV và vẽ biểu đồ bằng Python. & Đô, Nhân chủ trì, Tùng, Phúc & \texttt{tb\_cache\_\allowbreak vs\_nocache.v}, \texttt{tb\_replacement\_\allowbreak compare.v}, \texttt{sim/results\_*.csv}, \texttt{plot\_\allowbreak benchmarks.py} & Hoàn thành \\
+5 & 07/12 -- 13/12 & Biên soạn báo cáo cuối kỳ bằng \LaTeX{}, chuẩn hóa APA 7th và trích dẫn số IEEE, rà soát chéo số liệu và nộp báo cáo. & Cả nhóm & \texttt{baocao/main.pdf}, mã nguồn \LaTeX{} hoàn chỉnh & Hoàn thành \\
 \bottomrule
 \end{tabularx}
 \apanote{Thành viên ghi kèm ``chủ trì'' chịu trách nhiệm chính về chất lượng và tiến độ đầu việc trong tuần đó; các thành viên còn lại phối hợp kiểm tra chéo và tích hợp.}
@@ -44,7 +44,7 @@ Bảng~\ref{tab:workplan_detail} chi tiết hóa từng đầu việc, mốc th�
 
 \section{Biểu đồ Gantt tiến độ triển khai dự án}
 
-Hình~\ref{fig:gantt_chart} trực quan hóa tiến độ $5$ giai đoạn của Nhóm 3 trong $5$ tuần, nổi bật mốc thuyết trình ngày 24/11/2026 tại Tuần 3.
+Hình~\ref{fig:gantt_chart} thể hiện biểu đồ Gantt tiến độ $5$ giai đoạn của Nhóm 3 trong $5$ tuần, có đánh dấu mốc thuyết trình ngày 24/11/2026 tại Tuần 3.
 
 \begin{figure}[H]
 \centering
@@ -96,12 +96,12 @@ Hình~\ref{fig:gantt_chart} trực quan hóa tiến độ $5$ giai đoạn của
 
 \section{Quy trình phối hợp nhóm và kiểm soát chất lượng}
 
-Trong suốt $5$ tuần thực hiện, Nhóm 3 duy trì cơ chế làm việc kỷ luật để bảo đảm tiến độ trước buổi thuyết trình và giữ tính nhất quán khi mở rộng thực nghiệm:
+Trong $5$ tuần thực hiện, Nhóm 3 phối hợp làm việc và kiểm tra kết quả theo bốn quy ước chính:
 \begin{itemize}[itemsep=2pt, topsep=4pt]
-    \item \textit{Họp rà soát tiến độ hằng tuần:} Tổ chức $1$ buổi họp cố định mỗi cuối tuần nhằm kiểm tra sản phẩm từng thành viên, thống nhất giao diện tín hiệu giữa các module khi có thay đổi và xử lý kịp thời các nút thắt kỹ thuật, điển hình là phiên phân tích dạng sóng GTKWave ở Tuần 2 giúp phát hiện và triệt tiêu lỗi giao dịch ảo trên bus DRAM trước hạn thuyết trình.
-    \item \textit{Quản trị mã nguồn bằng Git và GitHub:} Lưu trữ tập trung tại kho \texttt{lamquydo/\allowbreak project\_KTMT}; tách biệt rõ các thư mục \texttt{rtl/}, \texttt{sim/}, \texttt{scripts/}, \texttt{waves/}, \texttt{docs/}, \texttt{slide/} và \texttt{baocao/}; cấu hình \texttt{.gitignore} để loại trừ các tệp biên dịch tạm gồm \texttt{*.out}, \texttt{*.vcd} và \texttt{*.log}.
-    \item \textit{Kiểm chứng hồi quy tự động trước khi gộp mã:} Mọi chỉnh sửa trong \texttt{rtl/} đều bắt buộc chạy lại \texttt{scripts\textbackslash run\_sim.bat} đạt \texttt{Verification Errors = 0} trên cả $8$ kịch bản và \texttt{scripts\textbackslash run\_benchmarks.bat} đối chiếu khớp $100\%$ với \texttt{golden\_mem} trên toàn bộ tập tải trước khi đẩy lên nhánh \texttt{main}.
-    \item \textit{Rà soát chéo sản phẩm trước các mốc nộp:} Cả $4$ thành viên kiểm tra chéo tính nhất quán giữa mã nguồn Verilog, dạng sóng và slide trong Tuần 2 trước buổi trình bày ngày 24/11/2026; sau đó đối chiếu toàn bộ tệp CSV thực nghiệm, biểu đồ PDF và báo cáo cuối kỳ trong Tuần 5 trước khi xuất bản nộp.
+    \item Cả nhóm họp cố định $1$ buổi mỗi cuối tuần để xem lại phần việc của từng thành viên, thống nhất lại giao diện tín hiệu giữa các module khi có thay đổi và gỡ các lỗi phát sinh, ví dụ buổi soi dạng sóng GTKWave ở Tuần 2 giúp tìm ra và sửa lỗi giao dịch ảo trên bus DRAM trước ngày thuyết trình.
+    \item Mã nguồn được quản lý trên Git và GitHub tại kho \texttt{lamquydo/\allowbreak project\_KTMT}, chia theo các thư mục \texttt{rtl/}, \texttt{sim/}, \texttt{scripts/}, \texttt{waves/}, \texttt{docs/}, \texttt{slide/} và \texttt{baocao/}, đồng thời dùng \texttt{.gitignore} để bỏ qua các tệp tạm như \texttt{*.out}, \texttt{*.vcd} và \texttt{*.log}.
+    \item Trước khi đẩy thay đổi trong \texttt{rtl/} lên nhánh \texttt{main}, thành viên sửa mã phải chạy lại \texttt{scripts\textbackslash run\_sim.bat} để bảo đảm \texttt{Verification Errors = 0} trên cả $8$ kịch bản và chạy \texttt{scripts\textbackslash run\_benchmarks.bat} để đối chiếu khớp $100\%$ với \texttt{golden\_mem} trên toàn bộ các workload.
+    \item Trước mỗi mốc nộp, cả $4$ thành viên cùng kiểm tra chéo tài liệu: ở Tuần 2 đối chiếu mã nguồn Verilog, dạng sóng và slide trước buổi trình bày ngày 24/11/2026; ở Tuần 5 kiểm tra lại sự thống nhất giữa các tệp CSV, biểu đồ PDF và nội dung báo cáo cuối kỳ trước khi nộp.
 \end{itemize}
 
 \end{document}
