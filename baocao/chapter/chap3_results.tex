@@ -190,13 +190,13 @@ W6\_Random\_32KB      & $9.08$  & $220$ & $11{,}163$ & $111.63$ & $8{,}192$  & $
 
 \begin{figure}[H]
 \centering
-\caption{So sánh AMAT và Hit Rate trên 6 tập tải thực nghiệm}
+\caption{So sánh AMAT và Hit Rate trên 6 workload thực nghiệm}
 \label{fig:cache_vs_nocache_amat}
 \includegraphics[width=0.94\textwidth]{benchmarks/cache_vs_nocache_amat.pdf}
-\apanote{Cấu hình baseline Không có Cache có AMAT cố định bằng $8.00$ chu kỳ tại \texttt{L = 6}. Trên các tải cục bộ tốt, AMAT của Cache giảm còn $1.28\text{--}3.25$ chu kỳ.}
+\apanote{Cấu hình Baseline không có Cache có AMAT cố định bằng $8.00$ chu kỳ tại \texttt{L = 6}. Trên các workload cục bộ tốt, AMAT của Cache giảm còn $1.28\text{--}3.25$ chu kỳ.}
 \end{figure}
 
-Trên bốn tập tải có tính cục bộ gồm W1, W2, W4 và W5, Cache đạt Hit Rate từ $75.00\%$ đến $96.88\%$, rút ngắn AMAT từ $8.00$ chu kỳ, tương đương $80.00\,\text{ns}$, xuống còn $1.28\text{--}3.25$ chu kỳ hay $12.81\text{--}32.50\,\text{ns}$. Nhờ vậy, hệ thống đạt Speedup từ $2.46\times$ đến $6.24\times$ và cắt giảm $75.00\%$ đến $96.88\%$ lưu lượng giao dịch xuống DRAM. Trái lại, ở tải W3 nơi bước nhảy $64\,\text{B}$ làm Hit Rate giảm về $0.00\%$ và ở tải W6 nơi truy cập ngẫu nhiên trên vùng $32\,\text{KB}$ chỉ đạt $9.08\%$ Hit, cấu hình Có Cache chạy chậm hơn cấu hình baseline với Speedup lần lượt là $0.70\times$ và $0.73\times$. Nguyên nhân trực tiếp là mỗi lần Miss đều chịu thêm $2$ chu kỳ điều khiển FSM so với đọc trực tiếp, cộng với $187$ và $220$ đợt Dirty Write-Back tốn $18$ chu kỳ mỗi lần, minh chứng rõ ràng sự tồn tại của \textit{ngưỡng hòa vốn Hit Rate}.
+Trên bốn workload có tính cục bộ gồm W1, W2, W4 và W5, Cache đạt Hit Rate từ $75.00\%$ đến $96.88\%$, rút ngắn AMAT từ $8.00$ chu kỳ, tương đương $80.00\,\text{ns}$, xuống còn $1.28\text{--}3.25$ chu kỳ hay $12.81\text{--}32.50\,\text{ns}$. Nhờ vậy, hệ thống đạt Speedup từ $2.46\times$ đến $6.24\times$ và cắt giảm $75.00\%$ đến $96.88\%$ lưu lượng giao dịch xuống DRAM. Trái lại, ở workload W3 nơi bước nhảy $64\,\text{B}$ làm Hit Rate giảm về $0.00\%$ và ở workload W6 nơi truy cập ngẫu nhiên trên vùng $32\,\text{KB}$ chỉ đạt $9.08\%$ Hit, cấu hình Có Cache chạy chậm hơn Baseline với Speedup lần lượt là $0.70\times$ và $0.73\times$. Nguyên nhân trực tiếp là mỗi lần Miss đều chịu thêm $2$ chu kỳ điều khiển FSM so với đọc trực tiếp, cộng với $187$ và $220$ đợt Dirty Write-Back tốn $18$ chu kỳ mỗi lần, minh chứng rõ ràng sự tồn tại của \textit{ngưỡng break-even Hit Rate}.
 
 Khảo sát độ nhạy khi nâng độ trễ DRAM từ $60\,\text{ns}$ ứng với \texttt{L = 4} lên $170\,\text{ns}$ ứng với \texttt{L = 15}, trình bày trong Bảng~\ref{tab:latency_sweep} và Hình~\ref{fig:latency_sensitivity}, cho thấy khoảng cách tốc độ CPU--DRAM càng lớn thì hiệu quả che giấu độ trễ của Cache càng rõ rệt. Cụ thể, Speedup của W2 tăng từ $4.17\times$ lên $8.00\times$, trong khi W5 tăng mạnh từ $4.92\times$ lên $10.88\times$.
 
@@ -232,7 +232,7 @@ W6\_Random\_32KB      & $0.69\times$ & $0.73\times$ & $0.78\times$ & $0.81\times
 \section{Kết quả so sánh 4 thuật toán thay thế trên Cache 4 KB 2-Way}
 \label{sec:res_repl}
 
-Cả bốn cấu hình trên \texttt{sim/tb\_replacement\_compare.v} đều vượt qua kiểm tra đối chiếu với \texttt{golden\_mem} ($0$ lỗi). Chi phí phần cứng cho phần lưu metadata của từng thuật toán được tổng hợp trong Bảng~\ref{tab:repl_hw_cost}, còn kết quả đo trên $5$ workload R1--R5 trình bày trong Bảng~\ref{tab:repl_results}, Hình~\ref{fig:repl_time_compare} và Hình~\ref{fig:repl_hitrate_compare}.
+Cả bốn cấu hình trên \texttt{sim/tb\_replacement\_compare.v} đều vượt qua kiểm tra đối chiếu với \texttt{golden\_mem} mà không phát sinh lỗi nào. Chi phí phần cứng cho phần lưu metadata của từng thuật toán được tổng hợp trong Bảng~\ref{tab:repl_hw_cost}, còn kết quả đo trên $5$ workload R1--R5 trình bày trong Bảng~\ref{tab:repl_results}, Hình~\ref{fig:repl_time_compare} và Hình~\ref{fig:repl_hitrate_compare}.
 
 \begin{table}[H]
 \centering
@@ -311,31 +311,31 @@ LFU 4-bit & $128 \times 2 \times 4\,\text{bit} + 128\,\text{bit}$ LRU & $1{,}152
 \caption{So sánh Hit Rate của 4 thuật toán thay thế trên 5 workload R1--R5}
 \label{fig:repl_hitrate_compare}
 \includegraphics[width=0.92\textwidth]{benchmarks/repl_hitrate_compare.pdf}
-\apanote{Nguồn số liệu: \texttt{sim/results\_replacement\_compare.csv} (\texttt{LATENCY\_CYCLES = 6}).}
+\apanote{Nguồn số liệu: \texttt{sim/results\_replacement\_compare.csv} ở mức trễ \texttt{LATENCY\_CYCLES = 6}.}
 \end{figure}
 
-Ở cùng mức chi phí lưu trữ $128\,\text{bit}$, True LRU cho kết quả tốt hơn FIFO trên các workload có tính cục bộ thời gian (recency) rõ rệt. Cụ thể, tại R1, True LRU giữ lại các hot block ở trạng thái MRU nên đạt $48.44\%$ Hit Rate so với $25.00\%$ của FIFO và rút ngắn $20.6\%$ thời gian chạy ($78.24\,\mu\text{s}$ so với $98.56\,\mu\text{s}$). Trên workload hỗn hợp R5, True LRU cũng hoàn thành trong $57.99\,\mu\text{s}$ so với $61.47\,\mu\text{s}$ của FIFO đồng thời giảm $21$ lần Dirty Write-Back ($38$ so với $59$).
+Ở cùng mức chi phí lưu trữ $128\,\text{bit}$, True LRU cho kết quả tốt hơn FIFO trên các workload có tính cục bộ thời gian rõ rệt. Cụ thể, tại R1, True LRU giữ lại các hot block ở trạng thái MRU nên đạt $48.44\%$ Hit Rate so với $25.00\%$ của FIFO và rút ngắn $20.6\%$ thời gian chạy, từ $98.56\,\mu\text{s}$ xuống còn $78.24\,\mu\text{s}$. Trên workload hỗn hợp R5, True LRU cũng hoàn thành trong $57.99\,\mu\text{s}$ so với $61.47\,\mu\text{s}$ của FIFO, đồng thời giảm $21$ lần Dirty Write-Back từ $59$ xuống $38$.
 
-Với chi phí $1{,}152\,\text{bit}$ (gấp $9$ lần True LRU), LFU $4\text{-bit}$ thể hiện rõ ưu thế khi có burst scan xen kẽ ở R2, đạt $73.44\%$ Hit Rate, và cao hơn nhẹ trên R5 ($81.98\%$ so với $81.30\%$ của True LRU). Tuy nhiên, do bộ đếm tần suất hiện tại không có cơ chế aging/decay, khi chương trình xảy ra phase shift sang working set mới ở R4, các giá trị đếm cũ vẫn bám trụ trong Cache khiến Hit Rate của LFU giảm xuống $23.44\%$ và thời gian xử lý kéo dài lên $87.20\,\mu\text{s}$, chậm gấp $6.0\times$ so với True LRU ($14.56\,\mu\text{s}$).
+Với chi phí $1{,}152\,\text{bit}$, gấp $9$ lần True LRU, LFU $4\text{-bit}$ thể hiện rõ ưu thế khi có burst scan xen kẽ ở R2 với $73.44\%$ Hit Rate, và nhỉnh nhẹ trên R5 ở mức $81.98\%$ so với $81.30\%$ của True LRU. Tuy nhiên, do bộ đếm tần suất hiện tại không có cơ chế aging/decay, khi chương trình xảy ra phase shift sang working set mới ở R4, các giá trị đếm cũ vẫn bám trụ trong Cache khiến Hit Rate của LFU tụt xuống $23.44\%$ và thời gian xử lý kéo dài lên $87.20\,\mu\text{s}$, chậm gấp $6.0\times$ so với mức $14.56\,\mu\text{s}$ của True LRU.
 
-Random LFSR chỉ sử dụng một thanh ghi $16\,\text{bit}$ dùng chung và cho kết quả thấp hơn True LRU trên R1 và R5. Riêng ở R3, ba thuật toán tất định đều rơi vào hiện tượng thrashing tuần hoàn với $0.00\%$ Hit Rate ($1{,}008$ Miss), trong khi cách chọn victim giả ngẫu nhiên của LFSR phá vỡ chu kỳ lặp, đạt $32.44\%$ Hit Rate và giảm thời gian thực thi xuống $76.33\,\mu\text{s}$. Xét trên mặt bằng chung giữa chi phí phần cứng và độ ổn định qua cả $5$ workload, True LRU $1\text{-bit/Set}$ vẫn là lựa chọn cân bằng nhất cho thiết kế L1 Cache $4\,\text{KB}$ 2-Way này.
+Random LFSR chỉ sử dụng một thanh ghi $16\,\text{bit}$ dùng chung và cho kết quả thấp hơn True LRU trên R1 và R5. Riêng ở R3, ba thuật toán tất định đều rơi vào hiện tượng thrashing tuần hoàn với $0.00\%$ Hit Rate trên toàn bộ $1{,}008$ truy cập, trong khi cách chọn victim way giả ngẫu nhiên của LFSR phá vỡ chu kỳ lặp, đạt $32.44\%$ Hit Rate và giảm thời gian thực thi xuống $76.33\,\mu\text{s}$. Xét trên mặt bằng chung giữa chi phí phần cứng và độ ổn định qua cả $5$ workload, True LRU $1\text{-bit/Set}$ vẫn là lựa chọn cân bằng nhất cho thiết kế L1 Cache $4\,\text{KB}$ 2-Way này.
 
 \section{Bàn luận tổng hợp, đánh giá quy trình thực hiện và hướng phát triển}
 \label{sec:discussion}
 
 \subsection{Phân tích định lượng ngưỡng break-even Hit Rate}
-Từ mô hình định thời chu kỳ đã kiểm chứng ở Chương~\ref{chap:methodology}, một truy cập trực tiếp ở cấu hình Baseline không có Cache tốn đúng $L + 2$ chu kỳ, còn trên hệ thống có Cache, một lần Hit tốn $1$ chu kỳ, Clean Miss tốn $L + 4$ chu kỳ và Dirty Miss tốn thêm $L + 2$ chu kỳ cho pha Write-Back. Gọi $h$ là Hit Rate và $p_{\text{wb}}$ là xác suất một lần Miss kéo theo Write-Back cache line dirty, giá trị AMAT của cấu hình Có Cache thỏa mãn:
+Từ mô hình định thời chu kỳ đã kiểm chứng ở Chương~\ref{chap:methodology}, một truy cập trực tiếp ở cấu hình Baseline không có Cache tốn đúng $L + 2$ chu kỳ, còn trên hệ thống có Cache, một lần Hit tốn $1$ chu kỳ, Clean Miss tốn $L + 4$ chu kỳ và Dirty Miss tốn thêm $L + 2$ chu kỳ cho pha Write-Back. Gọi $h$ là Hit Rate và $p_{\text{wb}}$ là xác suất một lần Miss kéo theo Write-Back Cache line dirty, giá trị AMAT của cấu hình Có Cache thỏa mãn:
 \begin{equation}
 \text{AMAT}_{\text{Cache}} = h + (1 - h)\bigl[(L + 4) + p_{\text{wb}}(L + 2)\bigr].
 \label{eq:amat_exact}
 \end{equation}
-Để cấu hình Có Cache nhanh hơn Baseline Không có Cache, tức $\text{AMAT}_{\text{Cache}} < L + 2$, Hit Rate phải vượt qua ngưỡng break-even Hit Rate $h^*$:
+Để cấu hình Có Cache nhanh hơn Baseline không có Cache, tức $\text{AMAT}_{\text{Cache}} < L + 2$, Hit Rate phải vượt qua ngưỡng break-even Hit Rate $h^*$:
 \begin{equation}
 h > h^* = \frac{2 + p_{\text{wb}}(L + 2)}{L + 3 + p_{\text{wb}}(L + 2)}.
 \label{eq:breakeven}
 \end{equation}
 
-Biểu thức~\eqref{eq:breakeven} phù hợp với xu hướng thực nghiệm đo được ở Mục~\ref{sec:res_nocache}. Tại mức trễ $L = 6$, ngay cả khi không phát sinh Write-Back ($p_{\text{wb}} = 0$), Cache vẫn cần $h^* = 2/9 \approx 22.22\%$ để bù đắp $2$ chu kỳ điều khiển FSM. Khi có Dirty Write-Back như tại W3 ($p_{\text{wb}} = 187/1{,}024 \approx 0.183$) và W6 ($p_{\text{wb}} = 220/931 \approx 0.236$), ngưỡng $h^*$ tăng lên tương ứng $33.08\%$ và $35.72\%$. Vì Hit Rate thực tế của W3 và W6 chỉ đạt $0.00\%$ và $9.08\%$, cả hai đều thấp hơn ngưỡng $h^*$ nên chậm hơn Baseline. Khi $L$ tăng từ $4$ lên $15$, giá trị $h^*$ giảm từ $28.57\%$ xuống $11.11\%$ trong trường hợp $p_{\text{wb}} = 0$; ở trường hợp có Write-Back thực tế, $h^*$ của W3 giảm từ $38.24\%$ xuống $24.19\%$ và của W6 giảm từ $40.60\%$ xuống $27.33\%$. Điều này kéo theo Speedup của W3 và W6 nhích dần về phía $1.0\times$ ($0.66\times \to 0.77\times$ và $0.69\times \to 0.81\times$), trong khi các workload có tính cục bộ cao như W5 đạt tới $10.88\times$.
+Biểu thức~\eqref{eq:breakeven} phù hợp chặt chẽ với xu hướng thực nghiệm đo được ở Mục~\ref{sec:res_nocache}. Tại mức trễ $L = 6$, ngay cả khi không phát sinh Write-Back với $p_{\text{wb}} = 0$, Cache vẫn cần $h^* = 2/9 \approx 22.22\%$ để bù đắp $2$ chu kỳ điều khiển FSM. Khi có Dirty Write-Back như tại W3 với $p_{\text{wb}} = 187/1{,}024 \approx 0.183$ và W6 với $p_{\text{wb}} = 220/931 \approx 0.236$, ngưỡng $h^*$ tăng lên tương ứng $33.08\%$ và $35.72\%$. Vì Hit Rate thực tế của W3 và W6 chỉ đạt $0.00\%$ và $9.08\%$, cả hai đều thấp hơn ngưỡng $h^*$ nên chậm hơn Baseline. Khi $L$ tăng từ $4$ lên $15$, giá trị $h^*$ giảm từ $28.57\%$ xuống $11.11\%$ trong trường hợp $p_{\text{wb}} = 0$; ở trường hợp có Write-Back thực tế, $h^*$ của W3 giảm từ $38.24\%$ xuống $24.19\%$ và của W6 giảm từ $40.60\%$ xuống $27.33\%$. Điều này kéo theo Speedup của W3 và W6 nhích dần về phía $1.0\times$, tăng tương ứng từ $0.66\times$ lên $0.77\times$ và từ $0.69\times$ lên $0.81\times$, trong khi các workload có tính cục bộ cao như W5 đạt tới $10.88\times$.
 
 \subsection{Đánh giá việc vận dụng phương pháp và công cụ thiết kế}
 Cả ba bộ testbench đều kết thúc với $0$ lỗi đối chiếu dữ liệu, và kết quả đo chu kỳ khớp với công thức AMAT giải tích. Trong quá trình thực hiện đồ án, nhóm đã áp dụng các bước thiết kế, kiểm thử và đánh giá sau:
@@ -344,14 +344,14 @@ Cả ba bộ testbench đều kết thúc với $0$ lỗi đối chiếu dữ li
 
 Ở khâu mô phỏng và tự động hóa, nhóm dùng Icarus Verilog để biên dịch và chạy các cấu hình DUT, kiểm tra tín hiệu mức chu kỳ trên GTKWave với các tệp cấu hình lưu sẵn trong thư mục \texttt{waves/}. Quá trình chạy regression và quét độ trễ được tự động hóa bằng Batch script, còn biểu đồ được xuất từ tệp CSV bằng Python Matplotlib \cite{hunter_2007_matplotlib}.
 
-Ở khâu đánh giá thực nghiệm, thay vì chỉ kiểm tra đúng sai chức năng, nhóm xây dựng thêm cấu hình Baseline Không có Cache và bốn thuật toán thay thế cùng dung lượng. Cách tổ chức này cho phép tính được Speedup cũng như xác định rõ ngưỡng suy giảm hiệu năng theo đặc điểm của từng workload.
+Ở khâu đánh giá thực nghiệm, thay vì chỉ kiểm tra đúng sai chức năng, nhóm xây dựng thêm cấu hình Baseline không có Cache và bốn thuật toán thay thế cùng dung lượng. Cách tổ chức này cho phép tính được Speedup cũng như xác định rõ ngưỡng suy giảm hiệu năng theo đặc điểm của từng workload.
 
 \subsection{Hạn chế của thiết kế hiện tại và hướng phát triển}
 Do phạm vi đồ án tập trung vào thiết kế RTL và mô phỏng hành vi, thiết kế hiện tại vẫn còn bốn hạn chế kỹ thuật cần khắc phục nếu phát triển tiếp:
 \begin{enumerate}
-    \item \textit{Chưa tổng hợp và triển khai lên FPGA hoặc ASIC:} Tần số $100\,\text{MHz}$ hiện là xung nhịp giả định trong mô phỏng. Khi tổng hợp bằng Vivado hoặc Yosys lên FPGA, mảng nhớ đọc tổ hợp có reset toàn phần trong \texttt{data\_array.v} cần được chuyển sang giao diện đọc đồng bộ tương thích Block RAM (BRAM), đồng thời thực hiện Static Timing Analysis (STA) để xác định tần số cực đại thực tế.
+    \item \textit{Chưa tổng hợp và triển khai lên FPGA hoặc ASIC:} Tần số $100\,\text{MHz}$ hiện là xung nhịp giả định trong mô phỏng. Khi tổng hợp bằng Vivado hoặc Yosys lên FPGA, mảng nhớ đọc tổ hợp có reset toàn phần trong \texttt{data\_array.v} cần được chuyển sang giao diện đọc đồng bộ tương thích khối nhớ BRAM, đồng thời thực hiện phân tích STA để xác định tần số cực đại thực tế.
     \item \textit{Giới hạn truy cập căn chỉnh theo Word $32\text{-bit}$:} Giao diện CPU chưa hỗ trợ tín hiệu byte enable \texttt{cpu\_be[3:0]} cho các lệnh ghi Byte hoặc Half-word như \texttt{SB} và \texttt{SH} trong tập lệnh RISC-V RV32I hay MIPS32. Tính năng này có thể bổ sung trực tiếp tại tầng ghi của \texttt{data\_array.v} và mạch \texttt{merged\_line}.
-    \item \textit{Chưa tích hợp Write-Back Buffer và Victim Cache:} Ở kịch bản Dirty Conflict Miss, CPU hiện phải chờ đủ $8$ chu kỳ Write-Back trước khi bắt đầu tải cache line mới, nâng tổng độ trễ lên $18$ chu kỳ. Việc bổ sung một Write-Back Buffer $128\text{-bit}$ sẽ rút ngắn Dirty Miss xuống còn $10$ chu kỳ (khi buffer còn trống), còn việc gắn thêm một Victim Cache nhỏ \cite{jouppi_1990_victim} sẽ giúp giảm hiện tượng thrashing $3$ khối như tại workload R3.
+    \item \textit{Chưa tích hợp Write-Back Buffer và Victim Cache:} Ở kịch bản Dirty Conflict Miss, CPU hiện phải chờ đủ $8$ chu kỳ Write-Back trước khi bắt đầu tải Cache line mới, nâng tổng độ trễ lên $18$ chu kỳ. Việc bổ sung một Write-Back Buffer $128\text{-bit}$ sẽ rút ngắn Dirty Miss xuống còn $10$ chu kỳ khi buffer còn trống, còn việc gắn thêm một Victim Cache nhỏ \cite{jouppi_1990_victim} sẽ giúp giảm hiện tượng thrashing $3$ khối như tại workload R3.
     \item \textit{Mô hình DRAM độ trễ cố định và mở rộng độ kết hợp:} Trong bước phát triển tiếp theo, \texttt{main\_memory\_model.v} có thể được thay bằng giao diện bus chuẩn AXI4 nối tới bộ điều khiển DDR thực tế, đồng thời mở rộng Cache lên kiến trúc 4-Way Set-Associative sử dụng Binary Tree Pseudo-LRU tốn $3\,\text{bit/Set}$ và tích hợp vào một nhân vi xử lý RISC-V hoàn chỉnh.
 \end{enumerate}
 
